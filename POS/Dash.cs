@@ -1,7 +1,11 @@
-﻿using MySql.Data.MySqlClient;
+﻿using Guna.UI2.WinForms;
+using MongoDB.Bson;
+using MongoDB.Driver;
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Globalization;
+using System.Linq;
 using System.Windows.Forms;
 using System.Windows.Forms.DataVisualization.Charting;
 
@@ -9,21 +13,47 @@ namespace POS
 {
     public partial class DASH : Form
     {
-        MySqlConnection conn = new MySqlConnection(
-            @"server=localhost;user id=root;password=;database=dbpos;"
-        );
+        private MongoClient mongoClient;
+        private IMongoDatabase database;
+
+        // Designer-visible buttons
+        private Guna2Button btnDaily;
+        private Guna2Button btnWeekly;
+        private Guna2Button btnMonthly;
+        private Guna2Button btnYearly;
 
         public DASH()
         {
             InitializeComponent();
+
+            if (IsInDesignMode())
+                return;
+
+            // Attach click events here (after InitializeComponent)
+            btnDaily.Click += BtnDaily_Click;
+            btnWeekly.Click += BtnWeekly_Click;
+            btnMonthly.Click += BtnMonthly_Click;
+            btnYearly.Click += BtnYearly_Click;
+        }
+
+        private bool IsInDesignMode()
+        {
+            return LicenseManager.UsageMode == LicenseUsageMode.Designtime ||
+                   System.Diagnostics.Process.GetCurrentProcess().ProcessName == "devenv";
         }
 
         private void DASH_Load(object sender, EventArgs e)
         {
+            if (IsInDesignMode())
+                return;
+
             try
             {
+                mongoClient = new MongoClient("mongodb+srv://MobApp:admin123@cluster0.k28aler.mongodb.net/mobapp");
+                database = mongoClient.GetDatabase("mobapp");
+
                 LoadSummaryCards();
-                LoadWeeklySalesChart();
+                LoadSalesChart("weekly"); // default
                 LoadTopProductsChart();
             }
             catch (Exception ex)
@@ -32,217 +62,288 @@ namespace POS
             }
         }
 
+        // ====================== BUTTON CLICK HANDLERS ======================
+        private void BtnDaily_Click(object sender, EventArgs e) => LoadSalesChart("daily");
+        private void BtnWeekly_Click(object sender, EventArgs e) => LoadSalesChart("weekly");
+        private void BtnMonthly_Click(object sender, EventArgs e) => LoadSalesChart("monthly");
+        private void BtnYearly_Click(object sender, EventArgs e) => LoadSalesChart("yearly");
+
+        // ====================== SUMMARY CARDS ======================
         private void LoadSummaryCards()
         {
-            // Total delivery amount (instead of total products)
-            using (MySqlCommand cmd = new MySqlCommand("SELECT IFNULL(SUM(delivery_fee),0) FROM tbl_transactions", conn))
+            var transactions = database.GetCollection<BsonDocument>("transactions");
+            var items = database.GetCollection<BsonDocument>("transaction_items");
+            var orders = database.GetCollection<BsonDocument>("orders");
+            var phCulture = new CultureInfo("en-PH");
+
+            // ====================== FILTERS ======================
+            var nonRefundedFilter = Builders<BsonDocument>.Filter.Ne("status", "refunded");
+            var refundedFilter = Builders<BsonDocument>.Filter.Eq("status", "refunded");
+            var orderNonRefundedFilter = Builders<BsonDocument>.Filter.Ne("Status", "refunded");
+            var orderRefundedFilter = Builders<BsonDocument>.Filter.Eq("Status", "refunded");
+
+            // ====================== TOTAL SALES ======================
+            decimal totalSales = 0m;
+
+            // POS sales (non-refunded)
+            var posSalesDocs = transactions.Find(nonRefundedFilter).ToList();
+            totalSales += posSalesDocs.Sum(t => t.GetValue("total_amount", 0).ToDecimal());
+
+            // Mobile sales (non-refunded)
+            var mobileOrders = orders.Find(orderNonRefundedFilter).ToList();
+            totalSales += mobileOrders.Sum(o => o.GetValue("Total", 0).ToDecimal());
+
+            lblSales.Text = totalSales.ToString("C0", phCulture);
+
+            // ====================== ITEMS SOLD (exclude refunded) ======================
+            int totalItemsSold = 0;
+
+            // POS refunded transaction numbers
+            var refundedTransNos = transactions.Find(refundedFilter).ToList()
+                                               .Select(t => t.GetValue("transaction_number", "").AsString)
+                                               .ToHashSet();
+
+            // POS items (exclude refunded transactions)
+            var posItemDocs = items.Find(Builders<BsonDocument>.Filter.Empty).ToList();
+            totalItemsSold += posItemDocs
+                .Where(i => !refundedTransNos.Contains(i.GetValue("transaction_number", "").AsString))
+                .Sum(i => i.GetValue("quantity", 0).ToInt32());
+
+            // Mobile refunded order IDs
+            var refundedOrderIds = orders.Find(orderRefundedFilter).ToList()
+                                         .Select(o => o.GetValue("_id", "").ToString())
+                                         .ToHashSet();
+
+            // Mobile order items (exclude refunded orders)
+            foreach (var order in mobileOrders)
             {
-                conn.Open();
-                object res = cmd.ExecuteScalar();
-                conn.Close();
-                decimal totalDelivery = res == DBNull.Value ? 0 : Convert.ToDecimal(res);
-                lblProductsCount.Text = totalDelivery.ToString("C", new CultureInfo("en-PH")); // Use currency format
-            }
+                if (refundedOrderIds.Contains(order.GetValue("_id", "").ToString()))
+                    continue;
 
-            // Total stock quantity
-            using (MySqlCommand cmd = new MySqlCommand("SELECT IFNULL(SUM(prod_qty),0) FROM tbl_products", conn))
-            {
-                conn.Open();
-                object res = cmd.ExecuteScalar();
-                conn.Close();
-                lblTotalStock.Text = (res != DBNull.Value) ? res.ToString() : "0";
-            }
-
-            // Total sales
-            using (MySqlCommand cmd = new MySqlCommand("SELECT IFNULL(SUM(total_amount),0) FROM tbl_transactions", conn))
-            {
-                conn.Open();
-                object res = cmd.ExecuteScalar();
-                conn.Close();
-                decimal totalSales = res == DBNull.Value ? 0 : Convert.ToDecimal(res);
-                lblSales.Text = totalSales.ToString("C", new CultureInfo("en-PH"));
-            }
-
-            // Total items sold
-            using (MySqlCommand cmd = new MySqlCommand("SELECT IFNULL(SUM(quantity),0) FROM tbl_transaction_items", conn))
-            {
-                conn.Open();
-                object res = cmd.ExecuteScalar();
-                conn.Close();
-                lblSold.Text = (res != DBNull.Value) ? res.ToString() : "0";
-            }
-        }
-
-        private void LoadWeeklySalesChart()
-        {
-            chartMonthlySales.Series.Clear();
-            chartMonthlySales.ChartAreas.Clear();
-            chartMonthlySales.Titles.Clear();
-
-            ChartArea area = new ChartArea("WeeklySalesArea");
-            area.BackColor = System.Drawing.Color.WhiteSmoke;
-            area.AxisX.Title = "Week";
-            area.AxisX.TitleFont = new System.Drawing.Font("Segoe UI", 10, System.Drawing.FontStyle.Bold);
-            area.AxisX.LabelStyle.Font = new System.Drawing.Font("Segoe UI", 9);
-            area.AxisY.Title = "Sales (₱)";
-            area.AxisY.TitleFont = new System.Drawing.Font("Segoe UI", 10, System.Drawing.FontStyle.Bold);
-            area.AxisY.LabelStyle.Font = new System.Drawing.Font("Segoe UI", 9);
-            area.AxisX.MajorGrid.LineColor = System.Drawing.Color.LightGray;
-            area.AxisY.MajorGrid.LineColor = System.Drawing.Color.LightGray;
-            chartMonthlySales.ChartAreas.Add(area);
-
-            Series series = new Series("Weekly Sales");
-            series.ChartType = SeriesChartType.Spline;
-            series.BorderWidth = 3;
-            series.Color = System.Drawing.Color.FromArgb(52, 152, 219);
-            series.IsValueShownAsLabel = true;
-            series.LabelForeColor = System.Drawing.Color.Black;
-            series.Font = new System.Drawing.Font("Segoe UI", 9, System.Drawing.FontStyle.Bold);
-            chartMonthlySales.Series.Add(series);
-
-            CultureInfo phCulture = new CultureInfo("en-PH");
-
-            // Fetch last 8 weeks sales
-            using (MySqlCommand cmd = new MySqlCommand(@"
-        SELECT YEAR(transaction_date) AS yr, WEEK(transaction_date, 1) AS wk,
-               IFNULL(SUM(total_amount),0) AS sales
-        FROM tbl_transactions
-        WHERE transaction_date >= DATE_SUB(CURDATE(), INTERVAL 8 WEEK)
-        GROUP BY YEAR(transaction_date), WEEK(transaction_date, 1)
-        ORDER BY yr, wk", conn))
-            {
-                conn.Open();
-                var reader = cmd.ExecuteReader();
-                while (reader.Read())
+                if (order.Contains("Items"))
                 {
-                    int yr = reader.GetInt32("yr");
-                    int wk = reader.GetInt32("wk");
-                    decimal sales = reader.GetDecimal("sales");
-
-                    string label = $"W{wk}"; // You can also do "Week of YYYY-MM-DD" if needed
-                    int pointIndex = series.Points.AddXY(label, sales);
-                    DataPoint p = series.Points[pointIndex];
-                    p.Label = sales.ToString("C0", phCulture);
+                    var arr = order["Items"].AsBsonArray;
+                    totalItemsSold += arr.Sum(i => i["Quantity"].ToInt32());
                 }
-                reader.Close();
-                conn.Close();
             }
 
-            chartMonthlySales.Titles.Add("Weekly Sales (Last 8 Weeks)");
-            chartMonthlySales.Titles[0].Font = new System.Drawing.Font("Segoe UI", 12, System.Drawing.FontStyle.Bold);
-            chartMonthlySales.Titles[0].ForeColor = System.Drawing.Color.FromArgb(44, 62, 80);
-            chartMonthlySales.BackColor = System.Drawing.Color.White;
+            lblSold.Text = totalItemsSold.ToString("N0");
+
+            // ====================== TOTAL DELIVERY FEES ======================
+            decimal totalDelivery = 0m;
+            totalDelivery += posSalesDocs.Sum(t => t.GetValue("delivery_fee", 0).ToDecimal());
+            totalDelivery += mobileOrders.Sum(o => o.GetValue("ShippingFee", 0).ToDecimal());
+            lblProductsCount.Text = totalDelivery.ToString("C0", phCulture);
+
+            // ====================== TOTAL REFUNDS ======================
+            decimal totalRefund = 0m;
+            var refundedTrans = transactions.Find(refundedFilter).ToList();
+            totalRefund += refundedTrans.Sum(t => t.GetValue("total_amount", 0).ToDecimal());
+
+            var refundedOrders = orders.Find(orderRefundedFilter).ToList();
+            totalRefund += refundedOrders.Sum(o => o.GetValue("Total", 0).ToDecimal());
+
+            lblTotalStock.Text = totalRefund.ToString("C0", phCulture);
         }
 
 
-
-
+        // ====================== TOP PRODUCTS CHART ======================
         private void LoadTopProductsChart()
         {
-            // Clear previous chart data
             chartTopProducts.Series.Clear();
             chartTopProducts.ChartAreas.Clear();
             chartTopProducts.Titles.Clear();
             chartTopProducts.Legends.Clear();
 
-            // Chart area
             ChartArea area = new ChartArea("TopProductsArea");
-            area.BackColor = System.Drawing.Color.WhiteSmoke;
             chartTopProducts.ChartAreas.Add(area);
 
-            // Legend on the left
-            Legend legend = new Legend("ProductsLegend");
-            legend.Docking = Docking.Left;
-            legend.Alignment = StringAlignment.Center;
-            legend.LegendStyle = LegendStyle.Table;
-            legend.Font = new System.Drawing.Font("Segoe UI", 9, System.Drawing.FontStyle.Bold);
+            Legend legend = new Legend("ProductsLegend")
+            {
+                Docking = Docking.Right,
+                LegendStyle = LegendStyle.Column
+            };
             chartTopProducts.Legends.Add(legend);
 
-            // Series (no labels on slices)
-            Series series = new Series("Top Products");
-            series.ChartType = SeriesChartType.Doughnut;
-            series.IsValueShownAsLabel = false; // no labels on slices
-            series.Legend = "ProductsLegend";
+            Series series = new Series("Top Products")
+            {
+                ChartType = SeriesChartType.Doughnut,
+                IsValueShownAsLabel = true,
+                Legend = "ProductsLegend"
+            };
             chartTopProducts.Series.Add(series);
 
-            // Color palette
-            System.Drawing.Color[] palette = new System.Drawing.Color[]
+            var transItems = database.GetCollection<BsonDocument>("transaction_items");
+            var orders = database.GetCollection<BsonDocument>("orders");
+
+            // Exclude refunded
+            var posRefundFilter = Builders<BsonDocument>.Filter.Ne("status", "refunded");
+            var orderRefundFilter = Builders<BsonDocument>.Filter.Ne("Status", "refunded");
+
+            // POS items
+            var posItems = transItems.Find(Builders<BsonDocument>.Filter.Empty).ToList();
+            var trans = database.GetCollection<BsonDocument>("transactions").Find(posRefundFilter).ToList();
+
+            // Filter items by non-refunded transactions
+            var validTransNos = trans.Select(t => t.GetValue("transaction_number", "").AsString).ToHashSet();
+            var filteredItems = posItems.Where(i => validTransNos.Contains(i.GetValue("transaction_number", "").AsString)).ToList();
+
+            // Mobile items (fixed type inference)
+            var orderData = orders.Find(orderRefundFilter).ToList();
+            var mobileItems = orderData.SelectMany(o =>
             {
-        System.Drawing.Color.FromArgb(52, 152, 219),
-        System.Drawing.Color.FromArgb(46, 204, 113),
-        System.Drawing.Color.FromArgb(231, 76, 60),
-        System.Drawing.Color.FromArgb(155, 89, 182),
-        System.Drawing.Color.FromArgb(241, 196, 15),
-        System.Drawing.Color.FromArgb(52, 73, 94) // color for "Others"
+                if (!o.Contains("Items") || !o["Items"].IsBsonArray)
+                    return Enumerable.Empty<(string Product, int Quantity)>();
+
+                return o["Items"].AsBsonArray
+                    .Where(i => i.IsBsonDocument && i.AsBsonDocument.Contains("Name") && i.AsBsonDocument.Contains("Quantity"))
+                    .Select(i => (
+                        Product: i["Name"].AsString,
+                        Quantity: i["Quantity"].ToInt32()
+                    ));
+            }).ToList();
+
+
+            // Combine
+            var combined = filteredItems
+                .GroupBy(i => i.GetValue("product_desc", "").AsString)
+                .Select(g => new { Product = g.Key, Sold = g.Sum(x => x.GetValue("quantity", 0).ToInt32()) })
+                .Concat(mobileItems.GroupBy(m => m.Product)
+                    .Select(g => new { Product = g.Key, Sold = g.Sum(x => x.Quantity) }))
+                .GroupBy(x => x.Product)
+                .Select(g => new { Product = g.Key, Sold = g.Sum(x => x.Sold) })
+                .OrderByDescending(x => x.Sold)
+                .ToList();
+
+            Color[] palette = new[]
+            {
+                Color.FromArgb(52,152,219),
+                Color.FromArgb(46,204,113),
+                Color.FromArgb(231,76,60),
+                Color.FromArgb(155,89,182),
+                Color.FromArgb(241,196,15),
+                Color.FromArgb(52,73,94)
             };
 
-            // Fetch all product sales
-            var products = new System.Collections.Generic.List<(string product, int sold)>();
-            int totalSold = 0;
-
-            using (MySqlCommand cmd = new MySqlCommand(@"
-        SELECT product_desc, IFNULL(SUM(quantity),0) AS sold
-        FROM tbl_transaction_items
-        GROUP BY product_desc
-        ORDER BY sold DESC", conn))
-            {
-                conn.Open();
-                var reader = cmd.ExecuteReader();
-
-                while (reader.Read())
-                {
-                    string product = reader.GetString("product_desc");
-                    int sold = reader.GetInt32("sold");
-                    products.Add((product, sold));
-                    totalSold += sold;
-                }
-
-                reader.Close();
-                conn.Close();
-            }
-
-            // Add top 5 products
-            int i = 0;
+            int colorIndex = 0;
             int othersTotal = 0;
 
-            for (int idx = 0; idx < products.Count; idx++)
+            for (int i = 0; i < combined.Count; i++)
             {
-                if (idx < 5)
+                string product = combined[i].Product;
+                int sold = combined[i].Sold;
+
+                if (i < 5)
                 {
-                    var p = products[idx];
-                    int pointIndex = series.Points.AddXY(p.product, p.sold);
-                    DataPoint point = series.Points[pointIndex];
-                    point.Color = palette[i % palette.Length];
-                    point.LegendText = $"{p.product}: {p.sold} pcs";
-                    i++;
+                    int pointIndex = series.Points.AddXY(product, sold);
+                    series.Points[pointIndex].Color = palette[colorIndex++ % palette.Length];
                 }
                 else
                 {
-                    othersTotal += products[idx].sold;
+                    othersTotal += sold;
                 }
             }
 
-            // Add "Others" if needed
             if (othersTotal > 0)
-            {
-                int pointIndex = series.Points.AddXY("Others", othersTotal);
-                DataPoint point = series.Points[pointIndex];
-                point.Color = palette[i % palette.Length];
-                point.LegendText = $"Others: {othersTotal} pcs";
-            }
+                series.Points.AddXY("Others", othersTotal);
 
-            // Add chart title
-            chartTopProducts.Titles.Add("Top Products (Dynamic)");
-            chartTopProducts.Titles[0].Font = new System.Drawing.Font("Segoe UI", 12, System.Drawing.FontStyle.Bold);
-            chartTopProducts.Titles[0].ForeColor = System.Drawing.Color.FromArgb(44, 62, 80);
-            chartTopProducts.BackColor = System.Drawing.Color.White;
+            chartTopProducts.Titles.Add("Top Products");
         }
 
+        // ====================== SALES CHART ======================
+        private void LoadSalesChart(string timeframe)
+        {
+            chartMonthlySales.Series.Clear();
+            chartMonthlySales.ChartAreas.Clear();
+            chartMonthlySales.Titles.Clear();
+
+            ChartArea area = new ChartArea("SalesArea") { BackColor = Color.Transparent };
+            chartMonthlySales.ChartAreas.Add(area);
+
+            Series series = new Series("Sales")
+            {
+                ChartType = SeriesChartType.Spline,
+                BorderWidth = 4,
+                Color = Color.FromArgb(52, 152, 219),
+                IsValueShownAsLabel = true,
+                MarkerStyle = MarkerStyle.Circle,
+                MarkerSize = 8
+            };
+            chartMonthlySales.Series.Add(series);
+
+            var transactions = database.GetCollection<BsonDocument>("transactions");
+            var orders = database.GetCollection<BsonDocument>("orders");
+
+            var phCulture = new CultureInfo("en-PH");
+
+            // Filter out refunded
+            var posFilter = Builders<BsonDocument>.Filter.Ne("status", "refunded");
+            var orderFilter = Builders<BsonDocument>.Filter.Ne("Status", "refunded");
+
+            var posData = transactions.Find(posFilter).ToList();
+            var orderData = orders.Find(orderFilter).ToList();
+
+            var combined = posData.Concat(orderData).ToList();
+
+            var grouped = timeframe switch
+            {
+                "daily" => combined
+                    .GroupBy(t => GetTransactionDate(t).ToString("yyyy-MM-dd")),
+                "weekly" => combined
+                    .GroupBy(t =>
+                    {
+                        DateTime date = GetTransactionDate(t);
+                        var cal = CultureInfo.CurrentCulture.Calendar;
+                        int week = cal.GetWeekOfYear(date, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
+                        return $"{date.Year}-W{week:D2}";
+                    }),
+                "monthly" => combined
+                    .GroupBy(t =>
+                    {
+                        DateTime date = GetTransactionDate(t);
+                        return $"{date:yyyy-MM}";
+                    }),
+                "yearly" => combined
+                    .GroupBy(t =>
+                    {
+                        DateTime date = GetTransactionDate(t);
+                        return date.Year.ToString();
+                    }),
+                _ => combined
+                    .GroupBy(t => GetTransactionDate(t).ToString("yyyy-MM-dd"))
+            };
 
 
+            foreach (var g in grouped.OrderBy(g => g.Key))
+            {
+                decimal total = g.Sum(t =>
+                    t.Contains("total_amount") ? t["total_amount"].ToDecimal() :
+                    t.Contains("Total") ? t["Total"].ToDecimal() : 0);
+
+                string label = g.Key; // since now Key is string
+                int idx = series.Points.AddXY(label, total);
+                series.Points[idx].Label = total.ToString("C0", phCulture);
+            }
 
 
+            chartMonthlySales.Titles.Add($"{char.ToUpper(timeframe[0]) + timeframe.Substring(1)} Sales");
+        }
 
+        private DateTime GetTransactionDate(BsonDocument t)
+        {
+            if (t.Contains("transaction_date") && t["transaction_date"] != BsonNull.Value)
+                return t["transaction_date"].ToUniversalTime().ToLocalTime();
+            if (t.Contains("CreatedAt") && t["CreatedAt"] != BsonNull.Value)
+                return t["CreatedAt"].ToUniversalTime().ToLocalTime();
+            return DateTime.MinValue;
+        }
 
+        // ====================== HELPERS ======================
+        private decimal BsonToDecimal(BsonValue value) =>
+            value == null || value.IsBsonNull ? 0 :
+            (value.IsDecimal128 ? (decimal)value.AsDecimal128 : Convert.ToDecimal(value));
+
+        private int BsonToInt32(BsonValue value) =>
+            value == null || value.IsBsonNull ? 0 : Convert.ToInt32(value);
     }
 }

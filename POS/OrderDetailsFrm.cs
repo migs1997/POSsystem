@@ -1,163 +1,174 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Drawing;
-using System.Drawing.Printing;
+using System.Linq;
 using System.Windows.Forms;
+using Guna.UI2.WinForms;
 
 namespace POS
 {
     public partial class OrderDetailsFrm : Form
     {
-        private int orderId;
+        public string OrderId { get; set; }
         public Action<string> OnStatusChanged;
         public string Status { get; private set; }
         public string OrderType { get; private set; }
 
-        private PrintDocument printDocument;
+        private ReceiptPrinter printer;
+
+
+        private double shippingFee = 0;
 
         public OrderDetailsFrm()
         {
             InitializeComponent();
 
-            if (!DesignMode && listViewItems.Columns.Count > 0)
-            {
-                listViewItems.Columns[listViewItems.Columns.Count - 1].Width = -2;
-            }
+            // FIX 1: Remove the border style override. 
+            // The designer sets FormBorderStyle.None, which is what you likely want
+            // when using a custom close button (btnClose).
+            // this.FormBorderStyle = FormBorderStyle.FixedDialog; // REMOVED
 
-            // Initialize print document
-            printDocument = new PrintDocument();
-            printDocument.PrintPage += PrintDocument_PrintPage;
+            this.StartPosition = FormStartPosition.CenterScreen;
+
+            // Initialize Status property to a default value and call UpdateBackColor
+            // to ensure the form's initial background color is consistent (White).
+            Status = "Pending";
+            
+
+            
+            btnAccept.Click += BtnAccept_Click;
+            btnReject.Click += BtnReject_Click;
+
+            txtShippingFee.TextChanged += (s, e) => UpdateTotal();
+
+
+            printer = new ReceiptPrinter(); // Initialize printer
+
+
+            btnPrint.Click += btnPrint_Click;
+
         }
 
-        /// <summary>
-        /// Runtime initializer to open OrderDetailsFrm from OrderCard
-        /// </summary>
-        public void InitializeOrder(
-            int orderId,
-            string date,
-            string itemsText,
-            string payment,
-            double price,
-            string contact,
-            string status,
-            string orderType)
+        public void InitializeOrder(string orderId, string date, string payment, string contact,
+                                    string status, string orderType, double shipping)
         {
-            this.orderId = orderId;
-            this.Status = status;
-            this.OrderType = orderType;
+            // Set properties
+            Status = status;
+            OrderType = orderType;
+            shippingFee = shipping;
+            OrderId = orderId; // Set OrderId property
 
-            lblOrderId.Text = $"Order ID: {orderId}";
+            // Set Labels
+            string shortId = orderId.Length > 6 ? orderId.Substring(orderId.Length - 6) : orderId;
+            lblOrderId.Text = $"Order ID: #{shortId}";
             lblDate.Text = $"Date: {date}";
             lblPayment.Text = $"Payment: {payment}";
             lblContact.Text = $"Contact: {contact}";
             lblOrderType.Text = $"Type: {orderType}";
             lblStatus.Text = $"Status: {status}";
 
-            // Populate items into ListView
-            listViewItems.Items.Clear();
-            var listItem = new ListViewItem(itemsText);
-            listItem.SubItems.Add("1"); // default quantity
-            listItem.SubItems.Add($"₱{price:F2}");
-            listItem.SubItems.Add($"₱{price:F2}"); // subtotal
-            listViewItems.Items.Add(listItem);
+            // Control button visibility
+            btnAccept.Visible = btnReject.Visible = status.Equals("Pending", StringComparison.OrdinalIgnoreCase);
 
-            lblTotal.Text = $"Total: ₱{price:F2}";
+            // Set shipping fee and update total
+            txtShippingFee.Text = shipping.ToString("0.00");
 
-            // Buttons visibility based on status
-            btnAccept.Visible = btnReject.Visible = (status == "Pending");
-
-            UpdateBackColor();
+            // Apply background color based on the actual status
+            
         }
 
-        private void btnAccept_Click(object sender, EventArgs e)
+        public void SetCustomerInfo(string name, string address, string note, double shipping)
+        {
+            lblCustomer.Text = $"Customer: {name}";
+            lblAddress.Text = $"Address: {address}";
+            lblNotes.Text = $"Note: {note}";
+
+            // Only update txtShippingFee if shipping is different from the initialized one
+            if (shipping != shippingFee)
+            {
+                txtShippingFee.Text = shipping.ToString("0.00");
+                shippingFee = shipping;
+            }
+        }
+
+        public void SetItems(List<(string Name, int Quantity, double Price)> items)
+        {
+            dgvItems.Rows.Clear();
+            foreach (var item in items)
+            {
+                double subtotal = item.Quantity * item.Price;
+                dgvItems.Rows.Add(item.Name, item.Quantity, $"₱{item.Price:0.00}", $"₱{subtotal:0.00}");
+            }
+            UpdateTotal();
+        }
+
+        private void UpdateTotal()
+        {
+            double itemsTotal = dgvItems.Rows.Cast<DataGridViewRow>()
+                                    .Where(r => !r.IsNewRow)
+                                    // Safely parse the subtotal value from the 4th column
+                                    .Sum(r => double.TryParse(r.Cells[3].Value?.ToString().Replace("₱", ""), out double sub) ? sub : 0);
+
+            double shipping = double.TryParse(txtShippingFee.Text, out double s) ? s : 0;
+            lblTotal.Text = $"Total: ₱{itemsTotal + shipping:0.00}";
+        }
+
+        private void BtnAccept_Click(object sender, EventArgs e)
         {
             Status = "Confirmed";
             lblStatus.Text = "Status: Confirmed";
             lblStatus.ForeColor = Color.SeaGreen;
-            MessageBox.Show($"Order {orderId} has been accepted.", "Order Accepted", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            OnStatusChanged?.Invoke("Confirmed");
-            this.Close();
+            OnStatusChanged?.Invoke("CONFIRMED");
+            
+            Close();
         }
 
-        private void btnReject_Click(object sender, EventArgs e)
+        private void BtnReject_Click(object sender, EventArgs e)
         {
             Status = "Rejected";
             lblStatus.Text = "Status: Rejected";
             lblStatus.ForeColor = Color.Red;
-            MessageBox.Show($"Order {orderId} has been rejected.", "Order Rejected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            OnStatusChanged?.Invoke("Rejected");
+            OnStatusChanged?.Invoke("REJECTED");
+            
+            Close();
+        }
+
+        private void button4_Click(object sender, EventArgs e)
+        {
             this.Close();
         }
 
-        private void btnPrint_Click(object sender, EventArgs e)
+        private void PrintOrder()
         {
-            // Show print preview
-            PrintPreviewDialog preview = new PrintPreviewDialog
+            var items = new List<(string Name, int Quantity, decimal Price)>();
+
+            foreach (DataGridViewRow row in dgvItems.Rows)
             {
-                Document = printDocument,
-                Width = 800,
-                Height = 600
-            };
-            preview.ShowDialog();
-        }
-
-        private void PrintDocument_PrintPage(object sender, PrintPageEventArgs e)
-        {
-            float y = 20;
-            float leftMargin = 50;
-            Font titleFont = new Font("Arial", 14, FontStyle.Bold);
-            Font headerFont = new Font("Arial", 12, FontStyle.Bold);
-            Font regularFont = new Font("Arial", 10);
-
-            // Header
-            e.Graphics.DrawString($"Order Receipt", titleFont, Brushes.Black, leftMargin, y);
-            y += 40;
-            e.Graphics.DrawString($"Order ID: {orderId}", regularFont, Brushes.Black, leftMargin, y);
-            y += 20;
-            e.Graphics.DrawString($"Date: {lblDate.Text.Replace("Date: ", "")}", regularFont, Brushes.Black, leftMargin, y);
-            y += 20;
-            e.Graphics.DrawString($"Contact: {lblContact.Text.Replace("Contact: ", "")}", regularFont, Brushes.Black, leftMargin, y);
-            y += 20;
-            e.Graphics.DrawString($"Payment: {lblPayment.Text.Replace("Payment: ", "")}", regularFont, Brushes.Black, leftMargin, y);
-            y += 20;
-            e.Graphics.DrawString($"Type: {lblOrderType.Text.Replace("Type: ", "")}", regularFont, Brushes.Black, leftMargin, y);
-            y += 30;
-
-            // Table headers
-            e.Graphics.DrawString("Item", headerFont, Brushes.Black, leftMargin, y);
-            e.Graphics.DrawString("Qty", headerFont, Brushes.Black, leftMargin + 250, y);
-            e.Graphics.DrawString("Price", headerFont, Brushes.Black, leftMargin + 300, y);
-            e.Graphics.DrawString("Subtotal", headerFont, Brushes.Black, leftMargin + 380, y);
-            y += 25;
-
-            // Draw line
-            e.Graphics.DrawLine(Pens.Black, leftMargin, y, leftMargin + 450, y);
-            y += 5;
-
-            // Items
-            foreach (ListViewItem item in listViewItems.Items)
-            {
-                e.Graphics.DrawString(item.Text, regularFont, Brushes.Black, leftMargin, y);
-                e.Graphics.DrawString(item.SubItems[1].Text, regularFont, Brushes.Black, leftMargin + 250, y);
-                e.Graphics.DrawString(item.SubItems[2].Text, regularFont, Brushes.Black, leftMargin + 300, y);
-                e.Graphics.DrawString(item.SubItems[3].Text, regularFont, Brushes.Black, leftMargin + 380, y);
-                y += 20;
+                if (row.IsNewRow) continue;
+                string name = row.Cells[0].Value?.ToString() ?? "";
+                int qty = int.TryParse(row.Cells[1].Value?.ToString(), out int q) ? q : 0;
+                decimal price = decimal.TryParse(row.Cells[2].Value?.ToString().Replace("₱", ""), out decimal p) ? p : 0;
+                items.Add((name, qty, price));
             }
 
-            y += 20;
-            e.Graphics.DrawLine(Pens.Black, leftMargin, y, leftMargin + 450, y);
-            y += 10;
+            decimal shipping = decimal.TryParse(txtShippingFee.Text, out decimal s) ? s : 0;
+            decimal total = items.Sum(i => i.Quantity * i.Price) + shipping;
 
-            // Total
-            e.Graphics.DrawString(lblTotal.Text, titleFont, Brushes.Black, leftMargin + 300, y);
+            printer.PrintReceipt(
+                transactionNumber: OrderId,
+                cashier: "N/A", // or you can pass logged-in cashier name
+                items: items,
+                deliveryFee: shipping,
+                totalAmount: total
+            );
         }
 
-        private void UpdateBackColor()
+
+        private void btnPrint_Click(object sender, EventArgs e)
         {
-            if (Status == "Confirmed") this.BackColor = Color.Honeydew;
-            else if (Status == "Rejected") this.BackColor = Color.MistyRose;
-            else this.BackColor = Color.White;
+            PrintOrder();
         }
+
+
     }
 }

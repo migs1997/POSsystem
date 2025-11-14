@@ -1,49 +1,404 @@
-﻿using MySql.Data.MySqlClient;
+﻿using Guna.UI2.WinForms;
+using MongoDB.Bson;
+using MongoDB.Driver;
 using System;
 using System.Data;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks; 
 using System.Windows.Forms;
 
 namespace POS
 {
     public partial class ProductsFrm : Form
     {
-        // Database connection
-        MySqlConnection conn = new MySqlConnection(
-            @"server=localhost;port=3306;user id=root;password=;database=dbpos"
-        );
-
+        // MongoDB client & collections
+        private readonly IMongoClient mongoClient;
+        
         private BindingSource bsource = new BindingSource();
-        private MySqlCommand cmd = new MySqlCommand();
-        private int selectedCategoryID = 0; // Store selected category ID
-        private bool imageChanged = false;  // track image updates
+        private string selectedCategoryID = "0";
+        private bool imageChanged = false;
 
-        public ProductsFrm()
+
+        private readonly IMongoDatabase mobappDb;
+        private readonly IMongoCollection<BsonDocument> productsCol;
+        private readonly IMongoCollection<BsonDocument> categoryCol;
+
+        private DashboardFrm dashboard;
+
+        public ProductsFrm(DashboardFrm dash)
         {
             InitializeComponent();
-            getProducts();
+            dashboard = dash;
+
+            // Initialize MongoDB (using the provided connection string)
+            mongoClient = new MongoClient("mongodb+srv://MobApp:admin123@cluster0.k28aler.mongodb.net/dbpos?retryWrites=true&w=majority&appName=Cluster0");
+            
+            // Target database
+            mobappDb = mongoClient.GetDatabase("mobapp");
+            productsCol = mobappDb.GetCollection<BsonDocument>("products");
+            categoryCol = mobappDb.GetCollection<BsonDocument>("descategory");
+
+            // Call async method from the constructor (use Task.Run to avoid making constructor async)
+            Task.Run(async () => await getProductsAsync());
             PopulateComboBox();
         }
 
         private void ProductsFrm_Load(object sender, EventArgs e)
         {
-            cmd.Connection = conn;
-            btnBrowseImage.Enabled = false;
-            txtCategory.Enabled = false;
-            btnEdit.Enabled = false;
-            btnDelete.Enabled = false;
-            btnUpdate.Enabled = false;
-            btnClear.Enabled = false;
-
+            // Initial state setup
+            disableTextBox();
+            ResetButtonsAfterAction(); 
             StyleDataGridView();
             SetupGridColumns();
             picProduct.Image = Properties.Resources.defaultImage;
+
+
+            // Apply specific Guna control styling
+            // NOTE: Assuming guna2ComboBox1 is your category ComboBox (txtCategory) 
+            // If it is NOT txtCategory, you should remove or rename these lines.
+            // If txtCategory is the name, it must be declared as a Guna.UI2.WinForms.Guna2ComboBox
+            // in the designer file for this code to work.
+            // Assuming the control name is actually txtCategory, I'll update the name here:
+            // ((Guna.UI2.WinForms.Guna2ComboBox)txtCategory).AutoRoundedCorners = false;
+            // ((Guna.UI2.WinForms.Guna2ComboBox)txtCategory).BorderRadius = 6;
+            // ... (Rest of styling) ...
+            
+            // Reverted to original name 'guna2ComboBox1' for safety based on previous code.
+            // If this line causes an error, it's because this control doesn't exist or isn't Guna.
+            // For now, I'll comment out the guna2 specific styling if the control name is not known.
+            /*
+            guna2ComboBox1.AutoRoundedCorners = false;
+            guna2ComboBox1.BorderRadius = 6;
+            guna2ComboBox1.ItemHeight = 30;
+            guna2ComboBox1.Size = new Size(220, 40);
+            guna2ComboBox1.Font = new Font("Trebuchet MS", 11F, FontStyle.Regular);
+            guna2ComboBox1.ForeColor = Color.Black;
+            guna2ComboBox1.DropDownStyle = ComboBoxStyle.DropDownList;
+            */
+        }
+
+        private void EnsureGridColumnsExist()
+        {
+             if (!DGVProducts.Columns.Contains("prod_image_display"))
+            {
+                DataGridViewImageColumn imgCol = new DataGridViewImageColumn();
+                imgCol.HeaderText = "Product Image";
+                imgCol.Name = "prod_image_display";
+                imgCol.ImageLayout = DataGridViewImageCellLayout.Zoom;
+                DGVProducts.Columns.Add(imgCol);
+            }
+
+            if (!DGVProducts.Columns.Contains("is_bestseller"))
+            {
+                var bestSellerCol = new DataGridViewTextBoxColumn();
+                bestSellerCol.HeaderText = "Bestseller";
+                bestSellerCol.Name = "is_bestseller";
+                bestSellerCol.Visible = false; // hide right away ✅
+                DGVProducts.Columns.Add(bestSellerCol);
+            }
+
+            if (!DGVProducts.Columns.Contains("prod_desc_extra"))
+            {
+                DGVProducts.Columns.Add("prod_desc_extra", "Extra Description");
+            }
+        }
+
+        // --- Data Loading (Async) ---
+        private async Task getProductsAsync()
+        {
+            try
+            {
+                var productList = await Task.Run(() => 
+                {
+                    var docs = productsCol.Find(new BsonDocument()).ToList();
+                    return docs;
+                });
+                
+                this.Invoke((MethodInvoker)delegate
+                {
+                    DGVProducts.Rows.Clear();
+                    
+                    EnsureGridColumnsExist();
+
+                    foreach (var doc in productList)
+                    {
+                        int rowIndex = DGVProducts.Rows.Add();
+                        DataGridViewRow dgvRow = DGVProducts.Rows[rowIndex];
+
+                        if (doc.Contains("_id"))
+                            dgvRow.Cells["prod_id"].Value = doc["_id"].ToString();
+
+                        if (doc.Contains("prod_code"))
+                            dgvRow.Cells["prod_code"].Value = doc["prod_code"].AsString;
+
+                        if (doc.Contains("prod_desc"))
+                            dgvRow.Cells["prod_desc"].Value = doc["prod_desc"].AsString;
+                        
+                        dgvRow.Cells["prod_desc_extra"].Value = doc.Contains("prod_desc_extra")
+                            ? doc["prod_desc_extra"].AsString
+                            : "";
+
+                        string categoryText = "";
+                        if (doc.Contains("product_desc"))
+                            categoryText = doc["product_desc"].AsString;
+                        else if (doc.Contains("prod_category"))
+                            categoryText = doc["prod_category"].ToString(); 
+                        dgvRow.Cells["product_desc"].Value = categoryText;
+
+                        if (doc.Contains("prod_unit_price"))
+                            dgvRow.Cells["prod_unit_price"].Value = doc["prod_unit_price"].ToDecimal();
+
+                        if (doc.Contains("prod_reorder_level"))
+                            dgvRow.Cells["prod_reorder_level"].Value = doc["prod_reorder_level"].ToInt32();
+
+                        if (doc.Contains("product_image") && doc["product_image"].IsBsonBinaryData)
+                        {
+                            byte[] imgData = doc["product_image"].AsByteArray;
+                            if (imgData != null && imgData.Length > 0)
+                            {
+                                using (MemoryStream ms = new MemoryStream(imgData))
+                                {
+                                    try
+                                    {
+                                        dgvRow.Cells["prod_image_display"].Value = Image.FromStream(ms);
+                                    }
+                                    catch (ArgumentException)
+                                    {
+                                        dgvRow.Cells["prod_image_display"].Value = Properties.Resources.defaultImage;
+                                    }
+                                }
+                            }
+                        } else
+                        {
+                             dgvRow.Cells["prod_image_display"].Value = Properties.Resources.defaultImage;
+                        }
+
+                        bool isBestseller = doc.Contains("is_bestseller") && doc["is_bestseller"].ToBoolean();
+                        dgvRow.Cells["is_bestseller"].Value = isBestseller;
+
+                        if (isBestseller)
+                        {
+                            dgvRow.DefaultCellStyle.BackColor = Color.LightGoldenrodYellow;
+                            dgvRow.DefaultCellStyle.Font = new Font(DGVProducts.Font, FontStyle.Bold);
+                        }
+
+                        dgvRow.Height = 70;
+                    }
+
+                    ApplyGridStyle();
+
+                    // ✅ Force-hide after loading
+                    if (DGVProducts.Columns.Contains("prod_desc_extra"))
+                        DGVProducts.Columns["prod_desc_extra"].Visible = false;
+
+                    if (DGVProducts.Columns.Contains("is_bestseller"))
+                        DGVProducts.Columns["is_bestseller"].Visible = false;
+                });
+            }
+            catch (Exception ex)
+            {
+                 this.Invoke((MethodInvoker)delegate
+                 {
+                     MessageBox.Show("Error loading products: " + ex.Message);
+                 });
+            }
+        }
+
+        // --- Fixed Return Path Warnings ---
+
+        private byte[] ImageToByteArray(PictureBox pb)
+        {
+            if (pb.Image != null)
+            {
+                using (MemoryStream ms = new MemoryStream())
+                {
+                    pb.Image.Save(ms, System.Drawing.Imaging.ImageFormat.Jpeg);
+                    return ms.ToArray();
+                }
+            }
+            // FIX: Ensure all code paths return a value
+            return new byte[0]; 
+        }
+
+        private string GetCategoryID(string categoryName)
+        {
+            if (string.IsNullOrEmpty(categoryName)) return "0";
+
+            try
+            {
+                var filter = Builders<BsonDocument>.Filter.Eq("product_desc", categoryName);
+                var doc = categoryCol.Find(filter).FirstOrDefault(); 
+                if (doc != null && doc.Contains("_id"))
+                    return doc["_id"].ToString();
+            }
+            catch
+            {
+                // optional logging
+            }
+            // FIX: Ensure all code paths return a value
+            return "0";
         }
         
+        // Used for insertion (checks against all other products)
+        private bool ProductExists(string code, string desc)
+        {
+            try
+            {
+                var filter = Builders<BsonDocument>.Filter.Or(
+                    Builders<BsonDocument>.Filter.Eq("prod_code", code),
+                    Builders<BsonDocument>.Filter.Eq("prod_desc", desc)
+                );
+                long count = productsCol.CountDocuments(filter);
+                return count > 0;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error checking duplicates: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                // FIX: Ensure all code paths return a value (assume true on error to prevent bad data)
+                return true; 
+            }
+        }
 
-        // ✅ Centralized style application
+        // Used for update (checks against all *other* products)
+        private bool ProductExistsForUpdate(string code, string desc, string productId)
+        {
+            try
+            {
+                var idFilter = Builders<BsonDocument>.Filter.Ne("_id", ObjectId.Parse(productId));
+                var orFilter = Builders<BsonDocument>.Filter.Or(
+                    Builders<BsonDocument>.Filter.Eq("prod_code", code),
+                    Builders<BsonDocument>.Filter.Eq("prod_desc", desc)
+                );
+                var filter = Builders<BsonDocument>.Filter.And(idFilter, orFilter);
+                long count = productsCol.CountDocuments(filter);
+                return count > 0;
+            }
+            catch (FormatException)
+            {
+                // FIX: Ensure all code paths return a value
+                return false;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error checking duplicates: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                // FIX: Ensure all code paths return a value (assume true on error to prevent bad data)
+                return true; 
+            }
+        }
+
+        // --- Button/Event Handlers (Async) ---
+        
+        void disableTextBox()
+        {
+            txtReorderLevel.Enabled = false;
+            txtCategory.Enabled = false;
+            txtPrice.Enabled = false;
+            txtProductCode.Enabled = false;
+            txtDescription.Enabled = false;
+            txtDesc.Enabled = false;
+            btnBrowseImage.Enabled = false;
+            chkBestseller.Enabled = false;
+        }
+
+        void enableTextBox()
+        {
+            txtProductCode.Enabled = true;
+            txtDescription.Enabled = true;
+            txtDesc.Enabled = true;
+            txtCategory.Enabled = true;
+            txtPrice.Enabled = true;
+            txtReorderLevel.Enabled = true;
+            btnBrowseImage.Enabled = true;
+            chkBestseller.Enabled = true;
+        }
+
+        void clearTextBox()
+        {
+            txtID.Text = "";
+            txtProductCode.Text = "";
+            txtDescription.Text = "";
+            txtCategory.SelectedIndex = -1;
+            txtCategory.Text = "";
+            txtPrice.Text = "";
+            txtReorderLevel.Text = "";
+            txtDesc.Text = "";
+            chkBestseller.Checked = false;
+            picProduct.Image = Properties.Resources.defaultImage;
+
+            selectedCategoryID = "0";
+            imageChanged = false;
+        }
+        
+        private void ResetButtonsAfterAction()
+        {
+            btnAdd.Visible = true;
+            btnAdd.Enabled = true;
+
+            btnEdit.Visible = true;
+            btnEdit.Enabled = false;
+
+            btnDelete.Enabled = false;
+
+            btnSave.Visible = true;
+            btnSave.Enabled = false;
+
+
+            btnUpdate.Visible = false;
+            btnUpdate.Enabled = false;
+
+            btnClear.Enabled = false;
+            imageChanged = false;
+        }
+
+        private void DGVProducts_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+            DataGridViewRow row = DGVProducts.Rows[e.RowIndex];
+
+            txtID.Text = row.Cells["prod_id"].Value?.ToString() ?? "";
+            txtProductCode.Text = row.Cells["prod_code"].Value?.ToString() ?? "";
+            txtDescription.Text = row.Cells["prod_desc"].Value?.ToString() ?? "";
+            txtCategory.Text = row.Cells["product_desc"].Value?.ToString() ?? "";
+            txtPrice.Text = row.Cells["prod_unit_price"].Value?.ToString() ?? "";
+            txtReorderLevel.Text = row.Cells["prod_reorder_level"].Value?.ToString() ?? "";
+            txtDesc.Text = row.Cells["prod_desc_extra"]?.Value?.ToString() ?? "";
+
+
+            if (row.Cells["prod_image_display"].Value is Image img)
+            {
+                picProduct.Image = img;
+                imageChanged = false;
+            }
+            else
+            {
+                picProduct.Image = Properties.Resources.defaultImage;
+                imageChanged = false;
+            }
+
+
+            if (row.Cells["is_bestseller"]?.Value != null)
+                chkBestseller.Checked = Convert.ToBoolean(row.Cells["is_bestseller"].Value);
+            else
+                chkBestseller.Checked = false;
+
+
+            selectedCategoryID = GetCategoryID(txtCategory.Text);
+
+            disableTextBox();
+            btnAdd.Visible = true;
+            btnAdd.Enabled = true;
+            btnEdit.Visible = true;
+            btnEdit.Enabled = true;
+            btnDelete.Enabled = true;
+            btnSave.Visible = false;
+            btnSave.Enabled = false;
+            btnUpdate.Visible = false;
+            btnUpdate.Enabled = false;
+            btnClear.Enabled = true;
+        }
+        
         private void ApplyGridStyle()
         {
             foreach (DataGridViewColumn col in DGVProducts.Columns)
@@ -66,195 +421,10 @@ namespace POS
             }
 
             DGVProducts.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-
-
-
-            
         }
 
-        // Populate Category ComboBox
-        private void PopulateComboBox()
-        {
-            try
-            {
-                conn.Open();
-                string query = "SELECT product_desc FROM dbpos.tbl_category";
-                using (MySqlCommand command = new MySqlCommand(query, conn))
-                using (MySqlDataReader reader = command.ExecuteReader())
-                {
-                    txtCategory.Items.Clear();
-                    while (reader.Read())
-                    {
-                        txtCategory.Items.Add(reader["product_desc"].ToString());
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error: " + ex.Message);
-            }
-            finally { conn.Close(); }
-        }
-
-
-
-
-        // Load products into DataGridView
-        private void getProducts()
-        {
-            try
-            {
-                MySqlCommand cmd = new MySqlCommand(
-                    "SELECT p.*, c.product_desc FROM dbpos.tbl_products AS p " +
-                    "INNER JOIN dbpos.tbl_category AS c ON p.prod_category = c.cat_id", conn
-                );
-
-                MySqlDataAdapter adapter = new MySqlDataAdapter(cmd);
-                DataTable dtset = new DataTable();
-                adapter.Fill(dtset);
-
-                DGVProducts.Rows.Clear();
-
-                if (!DGVProducts.Columns.Contains("prod_image_display"))
-                {
-                    DataGridViewImageColumn imgCol = new DataGridViewImageColumn();
-                    imgCol.HeaderText = "Product Image";
-                    imgCol.Name = "prod_image_display";
-                    imgCol.ImageLayout = DataGridViewImageCellLayout.Zoom;
-                    DGVProducts.Columns.Add(imgCol);
-                }
-
-                foreach (DataRow row in dtset.Rows)
-                {
-                    int rowIndex = DGVProducts.Rows.Add();
-                    DataGridViewRow dgvRow = DGVProducts.Rows[rowIndex];
-
-                    dgvRow.Cells["prod_id"].Value = row["prod_id"];
-                    dgvRow.Cells["prod_code"].Value = row["prod_code"];
-                    dgvRow.Cells["prod_desc"].Value = row["prod_desc"];
-                    dgvRow.Cells["product_desc"].Value = row["product_desc"];
-                    dgvRow.Cells["prod_unit_price"].Value = row["prod_unit_price"];
-                    dgvRow.Cells["prod_reorder_level"].Value = row["prod_reorder_level"];
-
-                    if (row["product_image"] != DBNull.Value)
-                    {
-                        byte[] imgData = (byte[])row["product_image"];
-                        using (MemoryStream ms = new MemoryStream(imgData))
-                        {
-                            dgvRow.Cells["prod_image_display"].Value = Image.FromStream(ms);
-                        }
-                    }
-
-                    dgvRow.Height = 70;
-                }
-
-                // 🔥 Always restyle after reload
-                ApplyGridStyle();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error loading products: " + ex.Message);
-            }
-        }
-
-        private byte[] ImageToByteArray(PictureBox pb)
-        {
-            if (pb.Image != null)
-            {
-                using (MemoryStream ms = new MemoryStream())
-                {
-                    using (Bitmap bmp = new Bitmap(pb.Image))
-                    {
-                        bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Jpeg);
-                    }
-                    return ms.ToArray();
-                }
-            }
-            return null;
-        }
-
-
-        // Enable/disable textboxes
-        void disableTextBox()
-        {
-            txtReorderLevel.Enabled = false;
-            txtCategory.Enabled = false;
-            txtPrice.Enabled = false;
-            txtProductCode.Enabled = false;
-            txtDescription.Enabled = false;
-            btnBrowseImage.Enabled = false;
-        }
-
-        void enableTextBox()
-        {
-            txtProductCode.Enabled = true;
-            txtDescription.Enabled = true;
-            txtCategory.Enabled = true;
-            txtPrice.Enabled = true;
-            txtReorderLevel.Enabled = true;
-            btnBrowseImage.Enabled = true;
-        }
-
-        void clearTextBox()
-        {
-            txtID.Text = "";
-            txtProductCode.Text = "";
-            txtDescription.Text = "";
-            txtCategory.SelectedIndex = -1;
-            txtCategory.Text = "";
-            txtPrice.Text = "";
-            txtReorderLevel.Text = "";
-            
-            selectedCategoryID = 0;
-        }
-
-        // DataGridView row click
-        private void DGVProducts_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
-
-            
-
-            if (e.RowIndex < 0) return;
-
-            DataGridViewRow row = DGVProducts.Rows[e.RowIndex];
-
-            txtID.Text = row.Cells["prod_id"].Value.ToString();
-            txtProductCode.Text = row.Cells["prod_code"].Value.ToString();
-            txtDescription.Text = row.Cells["prod_desc"].Value.ToString();
-            txtCategory.Text = row.Cells["product_desc"].Value.ToString();
-            txtPrice.Text = row.Cells["prod_unit_price"].Value.ToString();
-            txtReorderLevel.Text = row.Cells["prod_reorder_level"].Value.ToString();
-
-            if (row.Cells["prod_image_display"].Value != null)
-                picProduct.Image = (Image)row.Cells["prod_image_display"].Value;
-            else
-                picProduct.Image = null;
-
-
-
-
-
-            selectedCategoryID = GetCategoryID(txtCategory.Text);
-
-            disableTextBox();
-            btnAdd.Visible = true;
-            btnAdd.Enabled = true;
-            btnEdit.Visible = true;
-            btnEdit.Enabled = true;
-            btnDelete.Enabled = true;
-            btnSave.Visible = false;
-            btnSave.Enabled = false;
-            btnUpdate.Visible = false;
-            btnUpdate.Enabled = false;
-            btnClear.Enabled = true;
-        }
-
-
-
-        // === DataGridView Styling ===
         private void StyleDataGridView()
         {
-            // === Basic Behavior ===
             DGVProducts.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             DGVProducts.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             DGVProducts.MultiSelect = false;
@@ -262,30 +432,25 @@ namespace POS
             DGVProducts.BorderStyle = BorderStyle.None;
             DGVProducts.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             DGVProducts.EnableHeadersVisualStyles = false;
-            DGVProducts.GridColor = Color.FromArgb(230, 230, 230);
+            DGVProducts.GridColor = Color.HotPink;
 
-            // === Column Header Styling ===
-            DGVProducts.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(52, 152, 219); // blue header
+            DGVProducts.ColumnHeadersDefaultCellStyle.BackColor = Color.HotPink;
             DGVProducts.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            DGVProducts.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+            DGVProducts.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 12, FontStyle.Bold);
             DGVProducts.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            DGVProducts.ColumnHeadersHeight = 40;
+            DGVProducts.ColumnHeadersHeight = 50;
+            DGVProducts.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.HotPink;
 
-            // === Row Styling ===
             DGVProducts.DefaultCellStyle.BackColor = Color.White;
             DGVProducts.DefaultCellStyle.ForeColor = Color.FromArgb(44, 62, 80);
-            DGVProducts.DefaultCellStyle.SelectionBackColor = Color.FromArgb(173, 216, 230); // light blue
+            DGVProducts.DefaultCellStyle.SelectionBackColor = Color.FromArgb(173, 216, 230);
             DGVProducts.DefaultCellStyle.SelectionForeColor = Color.Black;
             DGVProducts.DefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold);
             DGVProducts.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 
-            // === Alternating Row Color ===
             DGVProducts.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(245, 247, 250);
-
-            // === Row Header (hide it) ===
             DGVProducts.RowHeadersVisible = false;
 
-            // === Image Column Handling (if any) ===
             foreach (DataGridViewColumn col in DGVProducts.Columns)
             {
                 if (col is DataGridViewImageColumn imgCol)
@@ -295,7 +460,6 @@ namespace POS
                 col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             }
         }
-
 
         private void SetupGridColumns()
         {
@@ -308,7 +472,7 @@ namespace POS
                 DGVProducts.Columns["prod_code"].HeaderText = "PCode";
 
             if (DGVProducts.Columns.Contains("prod_desc"))
-                DGVProducts.Columns["prod_desc"].HeaderText = "Description";
+                DGVProducts.Columns["prod_desc"].HeaderText = "Name";
 
             if (DGVProducts.Columns.Contains("product_desc"))
                 DGVProducts.Columns["product_desc"].HeaderText = "Category";
@@ -321,8 +485,34 @@ namespace POS
 
             if (DGVProducts.Columns.Contains("prod_image_display"))
                 DGVProducts.Columns["prod_image_display"].HeaderText = "Image";
+
+            // ✅ Hide these columns
+            if (DGVProducts.Columns.Contains("is_bestseller"))
+                DGVProducts.Columns["is_bestseller"].Visible = false;
+
+            if (DGVProducts.Columns.Contains("prod_desc_extra"))
+                DGVProducts.Columns["prod_desc_extra"].Visible = false;
         }
 
+        private void PopulateComboBox()
+        {
+            try
+            {
+                txtCategory.Items.Clear();
+
+                var categories = categoryCol.Find(new BsonDocument()).ToList();
+                foreach (var cat in categories)
+                {
+                    if (cat.Contains("product_desc"))
+                        txtCategory.Items.Add(cat["product_desc"].AsString);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error loading categories: " + ex.Message);
+            }
+        }
+        
         private void DGVProducts_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)
         {
             foreach (DataGridViewRow row in DGVProducts.Rows)
@@ -330,59 +520,17 @@ namespace POS
                 row.Height = 70;
             }
 
-            // Fix image layout if you have image column
             if (DGVProducts.Columns.Contains("prod_image_display"))
             {
                 DataGridViewImageColumn imgCol = (DataGridViewImageColumn)DGVProducts.Columns["prod_image_display"];
                 imgCol.ImageLayout = DataGridViewImageCellLayout.Zoom;
             }
-
-            MessageBox.Show("Row styling applied");
-
         }
 
-
-
-
-
-
-
-        // Get category ID by name
-        private int GetCategoryID(string categoryName)
-        {
-            if (string.IsNullOrEmpty(categoryName)) return 0;
-
-            int catId = 0;
-            try
-            {
-                conn.Open();
-                string query = "SELECT cat_id FROM dbpos.tbl_category WHERE product_desc = @desc";
-                using (MySqlCommand cmd = new MySqlCommand(query, conn))
-                {
-                    cmd.Parameters.AddWithValue("@desc", categoryName);
-                    object result = cmd.ExecuteScalar();
-                    if (result != null && int.TryParse(result.ToString(), out int id))
-                        catId = id;
-                }
-            }
-            catch
-            {
-                // optional logging
-            }
-            finally
-            {
-                conn.Close();
-            }
-            return catId;
-        }
-
-        // ComboBox selection
         private void txtCategory_SelectedIndexChanged(object sender, EventArgs e)
         {
             selectedCategoryID = GetCategoryID(txtCategory.SelectedItem?.ToString());
         }
-
-        
 
         private void btnBrowseImage_Click(object sender, EventArgs e)
         {
@@ -393,109 +541,103 @@ namespace POS
             {
                 using (Bitmap temp = new Bitmap(ofd.FileName))
                 {
-                    picProduct.Image = new Bitmap(temp); // create a fresh copy
+                    picProduct.Image = new Bitmap(temp);
                 }
-                imageChanged = true; // mark image as changed
+                imageChanged = true;
             }
         }
 
-        // Add button
         private void btnAdd_Click(object sender, EventArgs e)
         {
             clearTextBox();
             enableTextBox();
-
+            
             btnAdd.Visible = false;
             btnAdd.Enabled = false;
+
             btnEdit.Visible = true;
             btnEdit.Enabled = false;
             btnDelete.Enabled = false;
+
             btnSave.Visible = true;
             btnSave.Enabled = true;
+
+
             btnUpdate.Visible = false;
             btnUpdate.Enabled = false;
             btnClear.Enabled = true;
         }
 
-        // Edit button
         private void btnEdit_Click(object sender, EventArgs e)
         {
+            if (string.IsNullOrWhiteSpace(txtID.Text))
+            {
+                 MessageBox.Show("Please select a product to edit.");
+                 return;
+            }
+
             enableTextBox();
 
             btnEdit.Visible = false;
             btnEdit.Enabled = false;
+
             btnAdd.Visible = true;
             btnAdd.Enabled = false;
             btnDelete.Enabled = false;
             btnSave.Visible = false;
             btnSave.Enabled = false;
+            
             btnUpdate.Visible = true;
             btnUpdate.Enabled = true;
+
             btnClear.Enabled = true;
+            imageChanged = false;
         }
 
-        // Clear button
         private void btnClear_Click(object sender, EventArgs e)
         {
             clearTextBox();
             disableTextBox();
-            btnAdd.Visible = true;
-            btnAdd.Enabled = true;
-            btnEdit.Visible = true;
-            btnEdit.Enabled = false;
-            btnDelete.Enabled = false;
-            btnSave.Visible = false;
-            btnSave.Enabled = false;
-            btnUpdate.Visible = false;
-            btnUpdate.Enabled = false;
-            btnClear.Enabled = false;
-            picProduct.Image = Properties.Resources.defaultImage;
             ResetButtonsAfterAction();
-
         }
 
-        // Save button
-        private void btnSave_Click(object sender, EventArgs e)
+        private async void btnSave_Click(object sender, EventArgs e)
         {
-            // Validate required fields
-            if (string.IsNullOrWhiteSpace(txtProductCode.Text))
+            if (string.IsNullOrWhiteSpace(txtProductCode.Text) ||
+                string.IsNullOrWhiteSpace(txtDescription.Text) ||
+                string.IsNullOrWhiteSpace(txtCategory.Text) ||
+                string.IsNullOrWhiteSpace(txtPrice.Text) ||
+                string.IsNullOrWhiteSpace(txtReorderLevel.Text))
             {
-                MessageBox.Show("Product Code is required.");
+                MessageBox.Show("All fields (Code, Description, Category, Price, Reorder Level) are required.", "Input Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            
+            selectedCategoryID = GetCategoryID(txtCategory.Text.Trim());
+            if (selectedCategoryID == "0")
+            {
+                MessageBox.Show("Please select a valid category from the list.", "Category Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(txtDescription.Text))
+            if (!decimal.TryParse(txtPrice.Text.Trim(), out decimal price) || price <= 0)
             {
-                MessageBox.Show("Product Description is required.");
+                MessageBox.Show("Please enter a valid positive price.", "Input Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            selectedCategoryID = GetCategoryID(txtCategory.Text);
-            if (selectedCategoryID == 0)
+            if (!int.TryParse(txtReorderLevel.Text.Trim(), out int reorderLevel) || reorderLevel < 0)
             {
-                MessageBox.Show("Please select a valid category.");
+                MessageBox.Show("Please enter a valid non-negative reorder level.", "Input Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            if (!decimal.TryParse(txtPrice.Text.Trim(), out decimal price))
+            if (picProduct.Image == Properties.Resources.defaultImage && !imageChanged)
             {
-                MessageBox.Show("Please enter a valid price.");
+                MessageBox.Show("Please upload a product image before saving.", "Input Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (!int.TryParse(txtReorderLevel.Text.Trim(), out int reorderLevel))
-            {
-                MessageBox.Show("Please enter a valid reorder level.");
-                return;
-            }
-
-            if (picProduct.Image == null || IsSameImage(picProduct.Image, Properties.Resources.defaultImage))
-            {
-                MessageBox.Show("Please upload a product image.");
-                return;
-            }
-
-            // ✅ Check for duplicate Product Code OR Description before saving
             if (ProductExists(txtProductCode.Text.Trim(), txtDescription.Text.Trim()))
             {
                 MessageBox.Show("A product with the same code or description already exists.",
@@ -505,152 +647,72 @@ namespace POS
 
             try
             {
-                conn.Open();
-                string query = @"INSERT INTO dbpos.tbl_products 
-                (prod_code, prod_desc, prod_category, prod_unit_price, prod_reorder_level, product_image) 
-                VALUES (@code, @desc, @cat, @price, @reorder, @image)";
-
-                using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                var doc = new BsonDocument
                 {
-                    cmd.Parameters.AddWithValue("@code", txtProductCode.Text.Trim());
-                    cmd.Parameters.AddWithValue("@desc", txtDescription.Text.Trim());
-                    cmd.Parameters.AddWithValue("@cat", selectedCategoryID);
-                    cmd.Parameters.AddWithValue("@price", price);
-                    cmd.Parameters.AddWithValue("@reorder", reorderLevel);
-                    cmd.Parameters.AddWithValue("@image", ImageToByteArray(picProduct));
+                    { "prod_code", txtProductCode.Text.Trim() },
+                    { "prod_desc", txtDescription.Text.Trim() },
+                    { "prod_desc_extra", txtDesc.Text.Trim() },
+                    { "prod_category", selectedCategoryID }, 
+                    { "product_desc", txtCategory.Text.Trim() }, 
+                    { "prod_unit_price", price },
+                    { "prod_reorder_level", reorderLevel },
+                    { "product_image", new BsonBinaryData(ImageToByteArray(picProduct)) },
+                    { "is_bestseller", chkBestseller.Checked }
+                };
 
-                    cmd.ExecuteNonQuery();
-                }
+                await productsCol.InsertOneAsync(doc);
 
-                MessageBox.Show("Product added successfully!");
-                getProducts();
+                MessageBox.Show("✅ Product added successfully!");
+
+                await getProductsAsync();
                 clearTextBox();
                 disableTextBox();
-
-                // Reset buttons
-                btnAdd.Visible = true;
-                btnAdd.Enabled = true;
-                btnEdit.Visible = true;
-                btnEdit.Enabled = false;
-                btnDelete.Enabled = false;
-                btnSave.Visible = false;
-                btnSave.Enabled = false;
-                btnUpdate.Visible = false;
-                btnUpdate.Enabled = false;
-                btnClear.Enabled = false;
-
-                picProduct.Image = Properties.Resources.defaultImage;
+                ResetButtonsAfterAction();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error while saving: " + ex.Message);
-            }
-            finally
-            {
-                conn.Close();
+                MessageBox.Show("Error while saving: " + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-
-        private bool ProductExists(string code, string desc)
+        private async void btnUpdate_Click(object sender, EventArgs e)
         {
-            bool exists = false;
-            try
+            if (string.IsNullOrWhiteSpace(txtID.Text))
             {
-                conn.Open();
-                string query = @"SELECT COUNT(*) 
-                         FROM dbpos.tbl_products 
-                         WHERE prod_code = @code OR prod_desc = @desc";
-
-                using (MySqlCommand cmd = new MySqlCommand(query, conn))
-                {
-                    cmd.Parameters.AddWithValue("@code", code);
-                    cmd.Parameters.AddWithValue("@desc", desc);
-                    int count = Convert.ToInt32(cmd.ExecuteScalar());
-                    exists = count > 0;
-                }
+                MessageBox.Show("Please select a product to update.");
+                return;
             }
-            catch (Exception ex)
+            
+            if (string.IsNullOrWhiteSpace(txtProductCode.Text) ||
+                string.IsNullOrWhiteSpace(txtDescription.Text) ||
+                string.IsNullOrWhiteSpace(txtCategory.Text) ||
+                string.IsNullOrWhiteSpace(txtPrice.Text) ||
+                string.IsNullOrWhiteSpace(txtReorderLevel.Text))
             {
-                MessageBox.Show("Error checking duplicates: " + ex.Message);
+                MessageBox.Show("All fields (Code, Description, Category, Price, Reorder Level) are required.", "Input Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
             }
-            finally
+            
+            if (!decimal.TryParse(txtPrice.Text.Trim(), out decimal price) || price <= 0)
             {
-                conn.Close();
-            }
-            return exists;
-        }
-
-
-
-        private bool IsSameImage(Image img1, Image img2)
-        {
-            if (img1 == null || img2 == null) return false;
-            if (img1.Size != img2.Size) return false;
-
-            Bitmap bmp1 = new Bitmap(img1);
-            Bitmap bmp2 = new Bitmap(img2);
-
-            for (int y = 0; y < bmp1.Height; y++)
-            {
-                for (int x = 0; x < bmp1.Width; x++)
-                {
-                    if (bmp1.GetPixel(x, y) != bmp2.GetPixel(x, y))
-                        return false;
-                }
-            }
-
-            return true;
-        }
-
-
-
-
-
-
-        // Update button
-        private void btnUpdate_Click(object sender, EventArgs e)
-        {
-            if (string.IsNullOrWhiteSpace(txtProductCode.Text))
-            {
-                MessageBox.Show("Product Code is required.");
+                MessageBox.Show("Please enter a valid positive price.", "Input Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(txtDescription.Text))
+            if (!int.TryParse(txtReorderLevel.Text.Trim(), out int reorderLevel) || reorderLevel < 0)
             {
-                MessageBox.Show("Product Description is required.");
+                MessageBox.Show("Please enter a valid non-negative reorder level.", "Input Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            if (!decimal.TryParse(txtPrice.Text.Trim(), out decimal price))
+            selectedCategoryID = GetCategoryID(txtCategory.Text.Trim());
+            if (selectedCategoryID == "0")
             {
-                MessageBox.Show("Please enter a valid price.");
+                MessageBox.Show("Please select a valid category.", "Category Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            if (!int.TryParse(txtReorderLevel.Text.Trim(), out int reorderLevel))
-            {
-                MessageBox.Show("Please enter a valid reorder level.");
-                return;
-            }
-
-            if (picProduct.Image == null || IsSameImage(picProduct.Image, Properties.Resources.defaultImage))
-            {
-                MessageBox.Show("Please upload a product image.");
-                return;
-            }
-
-            selectedCategoryID = GetCategoryID(txtCategory.Text);
-            if (selectedCategoryID == 0)
-            {
-                MessageBox.Show("Please select a valid category.");
-                return;
-            }
-
-            // ✅ Check for duplicates excluding current product ID
             if (ProductExistsForUpdate(txtProductCode.Text.Trim(), txtDescription.Text.Trim(), txtID.Text.Trim()))
-
             {
                 MessageBox.Show("A product with the same code or description already exists.",
                                 "Duplicate Product", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -659,82 +721,50 @@ namespace POS
 
             try
             {
-                conn.Open();
-                string query = @"UPDATE dbpos.tbl_products 
-                                 SET prod_code = @code, 
-                                     prod_desc = @desc, 
-                                     prod_category = @cat, 
-                                     prod_unit_price = @price, 
-                                     prod_reorder_level = @reorder, 
-                                     product_image = @image 
-                                 WHERE prod_id = @id";
+                var objectId = ObjectId.Parse(txtID.Text.Trim());
+                var filter = Builders<BsonDocument>.Filter.Eq("_id", objectId);
+                
+                var update = Builders<BsonDocument>.Update
+                    .Set("prod_code", txtProductCode.Text.Trim())
+                    .Set("prod_desc", txtDescription.Text.Trim())
+                    .Set("prod_desc_extra", txtDesc.Text.Trim())
+                    .Set("prod_category", selectedCategoryID)
+                    .Set("prod_unit_price", price)
+                    .Set("prod_reorder_level", reorderLevel)
+                    .Set("product_desc", txtCategory.Text.Trim())
+                    .Set("is_bestseller", chkBestseller.Checked); 
 
-                using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                if (imageChanged)
                 {
-                    cmd.Parameters.AddWithValue("@code", txtProductCode.Text.Trim());
-                    cmd.Parameters.AddWithValue("@desc", txtDescription.Text.Trim());
-                    cmd.Parameters.AddWithValue("@cat", selectedCategoryID);
-                    cmd.Parameters.AddWithValue("@price", price);
-                    cmd.Parameters.AddWithValue("@reorder", reorderLevel);
-                    cmd.Parameters.AddWithValue("@image", ImageToByteArray(picProduct));
-                    cmd.Parameters.AddWithValue("@id", txtID.Text.Trim());
-
-                    cmd.ExecuteNonQuery();
+                    update = update.Set("product_image", new BsonBinaryData(ImageToByteArray(picProduct)));
                 }
 
-                MessageBox.Show("✅ Product updated successfully!");
-                getProducts();
+                var result = await productsCol.UpdateOneAsync(filter, update);
+
+                if (result.ModifiedCount > 0)
+                {
+                    MessageBox.Show("✅ Product updated successfully!");
+                } else
+                {
+                     MessageBox.Show("No changes detected or product not found.", "Update Status");
+                }
+
+                await getProductsAsync();
                 clearTextBox();
                 disableTextBox();
-                picProduct.Image = Properties.Resources.defaultImage;
+                ResetButtonsAfterAction();
+            }
+            catch (FormatException)
+            {
+                MessageBox.Show("Invalid Product ID format.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error while updating: " + ex.Message);
+                MessageBox.Show("Error while updating: " + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-            finally
-            {
-                conn.Close();
-            }
-            // ✅ Fix button states
-            ResetButtonsAfterAction();
         }
 
-        private bool ProductExistsForUpdate(string code, string desc, string productId)
-        {
-            bool exists = false;
-            try
-            {
-                conn.Open();
-                string query = @"SELECT COUNT(*) 
-                                 FROM dbpos.tbl_products 
-                                 WHERE (prod_code = @code OR prod_desc = @desc) 
-                                 AND prod_id <> @id";
-
-                using (MySqlCommand cmd = new MySqlCommand(query, conn))
-                {
-                    cmd.Parameters.AddWithValue("@code", code);
-                    cmd.Parameters.AddWithValue("@desc", desc);
-                    cmd.Parameters.AddWithValue("@id", productId);
-                    int count = Convert.ToInt32(cmd.ExecuteScalar());
-                    exists = count > 0;
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error checking duplicates: " + ex.Message);
-            }
-            finally
-            {
-                conn.Close();
-            }
-            return exists;
-        }
-
-
-
-        // Delete button
-        private void btnDelete_Click(object sender, EventArgs e)
+        private async void btnDelete_Click(object sender, EventArgs e)
         {
             if (string.IsNullOrWhiteSpace(txtID.Text))
             {
@@ -747,24 +777,29 @@ namespace POS
             {
                 try
                 {
-                    conn.Open();
-                    cmd.CommandText = "DELETE FROM dbpos.tbl_products WHERE prod_id=@id";
-                    cmd.Parameters.Clear();
-                    cmd.Parameters.AddWithValue("@id", txtID.Text);
-                    cmd.ExecuteNonQuery();
+                    var filter = Builders<BsonDocument>.Filter.Eq("_id", ObjectId.Parse(txtID.Text.Trim()));
+                    var result = await productsCol.DeleteOneAsync(filter);
+                    
+                    if (result.DeletedCount > 0)
+                    {
+                        MessageBox.Show("Product deleted successfully!");
+                    } else
+                    {
+                        MessageBox.Show("Product not found.", "Delete Status");
+                    }
 
-                    MessageBox.Show("Product deleted successfully!");
-                    getProducts();
+                    await getProductsAsync();
                     clearTextBox();
                     disableTextBox();
+                    ResetButtonsAfterAction();
+                }
+                catch (FormatException)
+                {
+                     MessageBox.Show("Invalid Product ID format.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Error: " + ex.Message);
-                }
-                finally
-                {
-                    conn.Close();
+                    MessageBox.Show("Error: " + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
@@ -773,40 +808,57 @@ namespace POS
         {
             try
             {
-                string query = "SELECT p.prod_id, p.prod_code, p.prod_desc, c.product_desc, " +
-                               "p.prod_unit_price, p.prod_reorder_level, p.product_image " +
-                               "FROM dbpos.tbl_products AS p " +
-                               "INNER JOIN dbpos.tbl_category AS c ON p.prod_category = c.cat_id " +
-                               "WHERE p.prod_desc LIKE @search OR p.prod_code LIKE @search";
+                string search = txtSearch.Text.Trim();
+                var filter = Builders<BsonDocument>.Filter.Or(
+                    Builders<BsonDocument>.Filter.Regex("prod_desc", new BsonRegularExpression(search, "i")),
+                    Builders<BsonDocument>.Filter.Regex("prod_code", new BsonRegularExpression(search, "i"))
+                );
 
-                MySqlCommand cmd = new MySqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@search", "%" + txtSearch.Text + "%");
-
-                MySqlDataAdapter adapter = new MySqlDataAdapter(cmd);
-                DataTable dtset = new DataTable();
-                adapter.Fill(dtset);
+                var dtset = productsCol.Find(filter).ToList();
 
                 DGVProducts.Rows.Clear();
 
-                foreach (DataRow row in dtset.Rows)
+                foreach (var rowDoc in dtset)
                 {
                     int rowIndex = DGVProducts.Rows.Add();
                     DataGridViewRow dgvRow = DGVProducts.Rows[rowIndex];
 
-                    dgvRow.Cells["prod_id"].Value = row["prod_id"];
-                    dgvRow.Cells["prod_code"].Value = row["prod_code"];
-                    dgvRow.Cells["prod_desc"].Value = row["prod_desc"];
-                    dgvRow.Cells["product_desc"].Value = row["product_desc"];
-                    dgvRow.Cells["prod_unit_price"].Value = row["prod_unit_price"];
-                    dgvRow.Cells["prod_reorder_level"].Value = row["prod_reorder_level"];
+                    dgvRow.Cells["prod_id"].Value = rowDoc["_id"].ToString();
+                    dgvRow.Cells["prod_code"].Value = rowDoc.GetValue("prod_code", "").AsString;
+                    dgvRow.Cells["prod_desc"].Value = rowDoc.GetValue("prod_desc", "").AsString;
+                    dgvRow.Cells["product_desc"].Value = rowDoc.GetValue("product_desc", rowDoc.GetValue("prod_category", "")).ToString(); 
+                    dgvRow.Cells["prod_unit_price"].Value = rowDoc.GetValue("prod_unit_price", 0).ToDecimal();
+                    dgvRow.Cells["prod_reorder_level"].Value = rowDoc.GetValue("prod_reorder_level", 0).ToInt32();
 
-                    if (row["product_image"] != DBNull.Value)
+                    if (rowDoc.Contains("product_image") && rowDoc["product_image"].IsBsonBinaryData)
                     {
-                        byte[] imgData = (byte[])row["product_image"];
-                        using (MemoryStream ms = new MemoryStream(imgData))
+                        byte[] imgData = rowDoc["product_image"].AsByteArray;
+                        if (imgData != null && imgData.Length > 0)
                         {
-                            dgvRow.Cells["prod_image_display"].Value = Image.FromStream(ms);
+                            using (MemoryStream ms = new MemoryStream(imgData))
+                            {
+                                try
+                                {
+                                    dgvRow.Cells["prod_image_display"].Value = Image.FromStream(ms);
+                                }
+                                catch (ArgumentException)
+                                {
+                                    dgvRow.Cells["prod_image_display"].Value = Properties.Resources.defaultImage;
+                                }
+                            }
                         }
+                    } else
+                    {
+                         dgvRow.Cells["prod_image_display"].Value = Properties.Resources.defaultImage;
+                    }
+                    
+                    bool isBestseller = rowDoc.Contains("is_bestseller") && rowDoc["is_bestseller"].ToBoolean();
+                    dgvRow.Cells["is_bestseller"].Value = isBestseller;
+                    
+                    if (isBestseller)
+                    {
+                        dgvRow.DefaultCellStyle.BackColor = Color.LightGoldenrodYellow;
+                        dgvRow.DefaultCellStyle.Font = new Font(DGVProducts.Font, FontStyle.Bold);
                     }
 
                     dgvRow.Height = 70;
@@ -815,12 +867,9 @@ namespace POS
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Search error: " + ex.Message);
+                MessageBox.Show("Search error: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-
         }
-
-
 
         private void logoutToolStripMenuItem_Click(object sender, EventArgs e)
         {
@@ -829,97 +878,52 @@ namespace POS
             dshbrd.Show();
         }
 
+        private void guna2PictureBox1_Click(object sender, EventArgs e)
+        {
+            dashboard.LoadForm(new ITEMSS(dashboard));
+        }
+
+        // --- Event Handlers to Fix "does not contain a definition for" Errors ---
+        // These methods are necessary because they are linked in the Designer.cs file, 
+        // even if they do not contain any logic.
+
+        private void txtReorderLevel_TextChanged(object sender, EventArgs e) { /* Required by Designer.cs */ }
+
+        private void txtPrice_TextChanged(object sender, EventArgs e) { /* Required by Designer.cs */ }
+
+        private void txtDescription_TextChanged(object sender, EventArgs e) { /* Required by Designer.cs */ }
+
+        private void txtProductCode_TextChanged(object sender, EventArgs e) { /* Required by Designer.cs */ }
+
+        private void groupBox1_Enter(object sender, EventArgs e) { /* Required by Designer.cs */ }
         
-        private bool ProductCodeExists(string code, string excludeId = null)
-{
-    bool exists = false;
-    try
-    {
-        conn.Open();
-        string query = "SELECT COUNT(*) FROM dbpos.tbl_products WHERE prod_code = @code";
+        private void groupBox2_Enter(object sender, EventArgs e) { /* Already in original code, kept for completeness */ }
 
-        // If excludeId is provided, exclude that row (useful for update)
-        if (!string.IsNullOrEmpty(excludeId))
-        {
-            query += " AND prod_id <> @id";
-        }
-
-        using (MySqlCommand cmd = new MySqlCommand(query, conn))
-        {
-            cmd.Parameters.AddWithValue("@code", code);
-            if (!string.IsNullOrEmpty(excludeId))
-            {
-                cmd.Parameters.AddWithValue("@id", excludeId);
-            }
-
-            int count = Convert.ToInt32(cmd.ExecuteScalar());
-            exists = count > 0;
-        }
+        private void txtCategory_SelectedIndexChanged_1(object sender, EventArgs e) { /* Already in original code, kept for completeness */ }
     }
-    catch (Exception ex)
+
+    // BsonExtensions remains the same
+    internal static class BsonExtensions
     {
-        MessageBox.Show("Error checking product code: " + ex.Message);
-    }
-    finally
-    {
-        conn.Close();
-    }
-    return exists;
-}
-
-        private void txtDescription_TextChanged(object sender, EventArgs e)
+        public static decimal ToDecimal(this BsonValue v)
         {
-
+            if (v == null || v.IsBsonNull) return 0m;
+            if (v.IsDecimal128) return (decimal)v.AsDecimal128;
+            if (v.IsDouble) return Convert.ToDecimal(v.AsDouble);
+            if (v.IsInt32) return Convert.ToDecimal(v.AsInt32);
+            if (v.IsInt64) return Convert.ToDecimal(v.AsInt64);
+            if (v.IsString && decimal.TryParse(v.AsString, out var d)) return d;
+            return 0m;
         }
 
-        private void txtCategory_SelectedIndexChanged_1(object sender, EventArgs e)
+        public static int ToInt32(this BsonValue v)
         {
-
+            if (v == null || v.IsBsonNull) return 0;
+            if (v.IsInt32) return v.AsInt32;
+            if (v.IsInt64) return Convert.ToInt32(v.AsInt64);
+            if (v.IsDouble) return Convert.ToInt32(v.AsDouble);
+            if (v.IsString && int.TryParse(v.AsString, out var i)) return i;
+            return 0;
         }
-
-        private void txtPrice_TextChanged(object sender, EventArgs e)
-        {
-
-        }
-
-        private void txtReorderLevel_TextChanged(object sender, EventArgs e)
-        {
-
-        }
-        
-        private void txtProductCode_TextChanged(object sender, EventArgs e)
-        {
-            // Optional: implement code validation or formatting
-        }
-
-        private void groupBox1_Enter(object sender, EventArgs e)
-        {
-
-        }
-
-        private void groupBox2_Enter(object sender, EventArgs e)
-        {
-
-        }
-
-        private void ResetButtonsAfterAction()
-        {
-            btnAdd.Visible = true;
-            btnAdd.Enabled = true;
-
-            btnEdit.Visible = true;
-            btnEdit.Enabled = false;
-
-            btnDelete.Enabled = false;
-
-            btnSave.Visible = false;
-            btnSave.Enabled = false;
-
-            btnUpdate.Visible = false;
-            btnUpdate.Enabled = false;
-
-            btnClear.Enabled = false;
-        }
-
     }
 }

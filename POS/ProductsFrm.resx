@@ -172,6 +172,22 @@
   <metadata name="prod_qty.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
     <value>True</value>
   </metadata>
+  <data name="guna2PictureBox1.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+    <value>
+        iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAABGdBTUEAALGPC/xhBQAAAAlwSFlzAAAL
+        DAAACwwBP0AiyAAAAj9JREFUeF7t3U1Kw0AchnEvoeimqcWFpqB2JyjatdBK/TiHHqJLPzYVj6G4VfAA
+        daULjzMyUdBOOpNUkukrPD/4g2BR6EMmiSbNwgIAAAAAAACQ12ptLiXN9DVppmP7tft9RLS2tr2YNNO3
+        ZLVt7DRW049GY33FfR0i+Noy2u82xO7GfjZZmGb7nS0lst9bxs7GnnnoXZnH/o3Z+47ClhLRtBgvx3fZ
+        ECWyUAyiRFYmBlEimSUGUWrmHk099q9zb75v7Gt/jr7SsfuzMSNfjOfBrTntHJlh9yIXgSA18S1TNsag
+        0zP9rUPzNBjlIvzEmFyykiRddn8HSiKGEGIIIYYQYgghhhBiCCGGEGIIIYYQYgghhhBiCCGGEGII8cWw
+        Y/+fYYPYMG4EYtQgFMPOsHtOjFiKYhQNMSpEDCHEEEIMIb4Ydqdd7uoQYlQmFIPzjMiIIcQXww4nfZGF
+        YtjhpC+iohhFQ4wK+WJwNDUn2d2uU65CL7PPsHOQdrMY3AdYEV+Qon0GQWriLln3vcvcmx4ad8niJpoK
+        EEUQUQQRRVAoyvDg3Jx1joI7e6LUwBflr3/PIkoFiCKIKIKIIogogogiiCiCiCKIKIKIIogogogiiCiC
+        iCKIKIKIIogogogiiCiCiCKIKIKIIogogvwfNT4yJ51+dpG3G2IyCh81XjlflDJDkJr4lq/QuEsWNwdV
+        bJYoxIikTBRiRBaKQow5mRaFGHPmHn3xYEkBv7cUtgwR3w8nHvNwYgAAAAAAgH/hE3a3Zx7bqAUUAAAA
+        AElFTkSuQmCC
+</value>
+  </data>
   <metadata name="$this.TrayHeight" type="System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
     <value>25</value>
   </metadata>

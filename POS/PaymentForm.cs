@@ -1,28 +1,31 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Printing;
 using System.Windows.Forms;
-using MySql.Data.MySqlClient;
+using MongoDB.Bson;
+using MongoDB.Driver;
 
 namespace POS
 {
     public partial class PaymentForm : Form
     {
-        private string connString = "server=localhost;port=3306;user id=root;password=;database=dbpos;";
+        // ===================== MONGODB CONFIG =====================
+        private string mongoConnection = "mongodb+srv://MobApp:admin123@cluster0.k28aler.mongodb.net/mobapp?retryWrites=true&w=majority";
+        private MongoClient client;
+        private IMongoDatabase db;
+        private IMongoCollection<BsonDocument> transactionsCollection;
+        private IMongoCollection<BsonDocument> transactionItemsCollection;
+        private IMongoCollection<BsonDocument> productsCollection;
+        // ============================================================
+
         public decimal TotalAmount { get; set; }
         public bool PaymentSuccess { get; private set; } = false;
-
-        private PrintDocument printDoc;
-        private string receiptText = "";
 
         private List<CartItemControl> CartItems;
         private string CashierName;
         private string TransactionNumber;
-
-        // New fields for delivery fee
         private decimal deliveryFee = 0;
-        private bool deliveryApplied = false;
+
+        private ReceiptPrinter receiptPrinter;
 
         public PaymentForm(decimal total, List<CartItemControl> items, string cashierName)
         {
@@ -39,8 +42,27 @@ namespace POS
 
             txtTendered.TextChanged += txtTendered_TextChanged;
 
-            printDoc = new PrintDocument();
-            printDoc.PrintPage += PrintDoc_PrintPage;
+            // Initialize ReceiptPrinter
+            receiptPrinter = new ReceiptPrinter();
+
+            // ================= MongoDB Init =================
+            try
+            {
+                client = new MongoClient(mongoConnection);
+                db = client.GetDatabase("mobapp");
+                transactionsCollection = db.GetCollection<BsonDocument>("transactions");
+                transactionItemsCollection = db.GetCollection<BsonDocument>("transaction_items");
+                productsCollection = db.GetCollection<BsonDocument>("products");
+
+                var productCount = productsCollection.CountDocuments(new BsonDocument());
+                Console.WriteLine($"Connected to MongoDB. Products count: {productCount}");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Failed to connect to MongoDB:\n" + ex.Message, "MongoDB Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                this.Close();
+            }
+            // =================================================
         }
 
         private string GenerateTransactionNumber()
@@ -48,7 +70,7 @@ namespace POS
             return "TXN" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
         }
 
-        // =================== DELIVERY BUTTON ===================
+        // ================= DELIVERY =================
         private void btnDelivery_Click(object sender, EventArgs e)
         {
             using (Form inputForm = new Form())
@@ -70,10 +92,7 @@ namespace POS
                 {
                     if (decimal.TryParse(txt.Text, out decimal newFee) && newFee >= 0)
                     {
-                        // ✅ Remove old fee before adding the new one
                         TotalAmount -= deliveryFee;
-
-                        // ✅ Update with new fee
                         deliveryFee = newFee;
                         TotalAmount += deliveryFee;
 
@@ -89,9 +108,7 @@ namespace POS
             }
         }
 
-
-        // ======================================================
-
+        // ================= TENDERED =================
         private void txtTendered_TextChanged(object sender, EventArgs e)
         {
             if (decimal.TryParse(txtTendered.Text, out decimal tendered))
@@ -115,6 +132,7 @@ namespace POS
             }
         }
 
+        // ================= CASH PAYMENT =================
         private void btnCash_Click(object sender, EventArgs e)
         {
             if (!decimal.TryParse(txtTendered.Text, out decimal tendered))
@@ -129,18 +147,34 @@ namespace POS
                 return;
             }
 
-            PrepareReceipt(tendered, onlinePayment: false);
-            PrintReceipt();
+            receiptPrinter.PrintReceipt(
+                transactionNumber: TransactionNumber,
+                cashier: CashierName,
+                items: CartItems.ConvertAll(c => (c.Desc, c.Quantity, c.Price)),
+                deliveryFee: deliveryFee,
+                totalAmount: TotalAmount,
+                tendered: tendered,
+                onlinePayment: false
+            );
+
             LogTransaction("Cash", tendered);
             PaymentSuccess = true;
             this.DialogResult = DialogResult.OK;
             this.Close();
         }
 
+        // ================= ONLINE PAYMENT =================
         private void btnOnline_Click(object sender, EventArgs e)
         {
-            PrepareReceipt(onlinePayment: true);
-            PrintReceipt();
+            receiptPrinter.PrintReceipt(
+                transactionNumber: TransactionNumber,
+                cashier: CashierName,
+                items: CartItems.ConvertAll(c => (c.Desc, c.Quantity, c.Price)),
+                deliveryFee: deliveryFee,
+                totalAmount: TotalAmount,
+                onlinePayment: true
+            );
+
             LogTransaction("Online");
             MessageBox.Show("Online payment successful!", "Payment Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
             PaymentSuccess = true;
@@ -154,129 +188,60 @@ namespace POS
             this.Close();
         }
 
+        // ================= LOG TRANSACTION TO MONGODB =================
         private void LogTransaction(string paymentType, decimal tendered = 0)
         {
-            using (MySqlConnection conn = new MySqlConnection(connString))
+            try
             {
-                conn.Open();
-                string insertTransaction = @"INSERT INTO tbl_transactions 
-                (transaction_number, cashier_name, transaction_date, total_amount, payment_type, delivery_fee)
-                VALUES (@txn, @cashier, @date, @total, @paymentType, @deliveryFee)";
-
-                using (MySqlCommand cmd = new MySqlCommand(insertTransaction, conn))
+                var transaction = new BsonDocument
                 {
-                    cmd.Parameters.AddWithValue("@txn", TransactionNumber);
-                    cmd.Parameters.AddWithValue("@cashier", CashierName);
-                    cmd.Parameters.AddWithValue("@date", DateTime.Now);
-                    cmd.Parameters.AddWithValue("@total", TotalAmount);
-                    cmd.Parameters.AddWithValue("@paymentType", paymentType);
-                    cmd.Parameters.AddWithValue("@deliveryFee", deliveryFee);
-                    cmd.ExecuteNonQuery();
-                }
+                    { "transaction_number", TransactionNumber },
+                    { "cashier_name", CashierName },
+                    { "transaction_date", DateTime.Now },
+                    { "total_amount", TotalAmount },
+                    { "payment_type", paymentType },
+                    { "delivery_fee", deliveryFee }
+                };
+
+                transactionsCollection.InsertOne(transaction);
 
                 foreach (var item in CartItems)
                 {
-                    string insertItem = @"INSERT INTO tbl_transaction_items
-                    (transaction_number, product_desc, quantity, price, total)
-                    VALUES (@txn, @desc, @qty, @price, @total)";
+                    if (item == null) continue;
 
-                    using (MySqlCommand cmd = new MySqlCommand(insertItem, conn))
+                    var itemDoc = new BsonDocument
                     {
-                        cmd.Parameters.AddWithValue("@txn", TransactionNumber);
-                        cmd.Parameters.AddWithValue("@desc", item.Desc);
-                        cmd.Parameters.AddWithValue("@qty", item.Quantity);
-                        cmd.Parameters.AddWithValue("@price", item.Price);
-                        cmd.Parameters.AddWithValue("@total", item.Quantity * item.Price);
-                        cmd.ExecuteNonQuery();
-                    }
+                        { "transaction_number", TransactionNumber },
+                        { "product_desc", item.Desc },
+                        { "quantity", item.Quantity },
+                        { "price", item.Price },
+                        { "total", item.Quantity * item.Price }
+                    };
+
+                    transactionItemsCollection.InsertOne(itemDoc);
+
+                    UpdateProductStock(item.Desc, item.Quantity);
                 }
             }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error saving transaction: " + ex.Message, "MongoDB Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
-        private void PrepareReceipt(decimal tendered = 0, bool onlinePayment = false)
+        // ================= UPDATE PRODUCT STOCK =================
+        private void UpdateProductStock(string productDesc, int quantitySold)
         {
-            receiptText = "";
-            receiptText += "***** MY STORE POS *****\n";
-            receiptText += $"Transaction #: {TransactionNumber}\n";
-            receiptText += $"Cashier: {CashierName}\n";
-            receiptText += $"Date: {DateTime.Now:yyyy-MM-dd HH:mm}\n";
-            receiptText += new string('-', 32) + "\n";
-
-            receiptText += string.Format("{0,-16}{1,3}{2,6}{3,7}\n", "Item", "Qty", "Price", "Total");
-            receiptText += new string('-', 32) + "\n";
-
-            foreach (var item in CartItems)
+            try
             {
-                if (item == null) continue;
-
-                List<string> nameLines = SplitText(item.Desc, 16);
-                string qty = item.Quantity.ToString();
-                string price = item.Price.ToString("N2");
-                string total = (item.Quantity * item.Price).ToString("N2");
-
-                for (int i = 0; i < nameLines.Count; i++)
-                {
-                    if (i == 0)
-                        receiptText += string.Format("{0,-16}{1,3}{2,6}{3,7}\n", nameLines[i], qty, price, total);
-                    else
-                        receiptText += nameLines[i] + "\n";
-                }
+                var filter = Builders<BsonDocument>.Filter.Eq("product_desc", productDesc);
+                var update = Builders<BsonDocument>.Update.Inc("stock", -quantitySold);
+                productsCollection.UpdateOne(filter, update);
             }
-
-            receiptText += new string('-', 32) + "\n";
-
-            // ✅ Include delivery fee if any
-            if (deliveryFee > 0)
+            catch (Exception ex)
             {
-                receiptText += string.Format("{0,-25}{1,7}\n", "Delivery Fee:", deliveryFee.ToString("N2"));
+                MessageBox.Show($"Error updating stock for {productDesc}: {ex.Message}", "MongoDB Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-
-            receiptText += string.Format("{0,-25}{1,7}\n", "TOTAL:", TotalAmount.ToString("N2"));
-            receiptText += new string('-', 32) + "\n";
-
-            if (onlinePayment)
-            {
-                receiptText += "PAID ONLINE\n";
-            }
-            else
-            {
-                receiptText += $"Tendered: ₱{tendered:N2}\n";
-                decimal change = tendered - TotalAmount;
-                receiptText += $"Change: ₱{change:N2}\n";
-            }
-
-            receiptText += "\nThank you for your purchase!\n";
-            receiptText += new string('-', 32) + "\n";
-        }
-
-
-        private List<string> SplitText(string text, int maxLength)
-        {
-            List<string> lines = new List<string>();
-            while (text.Length > maxLength)
-            {
-                lines.Add(text.Substring(0, maxLength));
-                text = text.Substring(maxLength);
-            }
-            lines.Add(text);
-            return lines;
-        }
-
-        private void PrintReceipt()
-        {
-            PrintPreviewDialog preview = new PrintPreviewDialog
-            {
-                Document = printDoc,
-                Width = 600,
-                Height = 600
-            };
-            preview.ShowDialog();
-        }
-
-        private void PrintDoc_PrintPage(object sender, PrintPageEventArgs e)
-        {
-            Font font = new Font("Consolas", 10);
-            e.Graphics.DrawString(receiptText, font, Brushes.Black, new PointF(10, 10));
         }
     }
 }

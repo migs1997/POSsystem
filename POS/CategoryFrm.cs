@@ -1,49 +1,80 @@
-﻿using MySql.Data.MySqlClient;
+﻿using MongoDB.Bson;
+using MongoDB.Driver;
 using System;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace POS
 {
     public partial class CategoryFrm : Form
     {
-        MySqlConnection conn = new MySqlConnection(@"datasource=localhost;port=3306;username=root;password=;");
-        MySqlCommand cmd = new MySqlCommand();
+        // MongoDB connection
+        private readonly MongoClient client;
+        private readonly IMongoDatabase database;
+        private readonly IMongoCollection<BsonDocument> categoryCollection;
+
         private BindingSource bsource = new BindingSource();
 
-        public CategoryFrm()
+        private DashboardFrm dashboard; // ✅ Holds reference to dashboard
+
+        // ✅ Correct constructor that receives DashboardFrm
+        public CategoryFrm(DashboardFrm dash)
         {
             InitializeComponent();
-            cmd.Connection = conn;
-            getCategory();
-            StyleDGV(); // Apply modern style
+            this.dashboard = dash; // ✅ Store dashboard reference
+
+            try
+            {
+                // ✅ Connect to MongoDB Atlas
+                client = new MongoClient("mongodb+srv://MobApp:admin123@cluster0.k28aler.mongodb.net/mobapp?retryWrites=true&w=majority&appName=Cluster0");
+                database = client.GetDatabase("mobapp");
+                categoryCollection = database.GetCollection<BsonDocument>("descategory");
+
+                // ✅ Test connection
+                var test = client.ListDatabaseNames().ToList();
+                Console.WriteLine("Connected to MongoDB Atlas successfully!");
+
+                getCategory();
+                
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("MongoDB connection failed: " + ex.Message, "Connection Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
-        private void CategoryFrm_Load(object sender, EventArgs e)
-        {
-            cmd.Connection = conn;
-        }
+        private void CategoryFrm_Load(object sender, EventArgs e) {StyleDGV(); }
 
         // ---------------------- GET CATEGORY -----------------------
         void getCategory()
         {
             try
             {
-                MySqlCommand cmd = new MySqlCommand("SELECT * FROM dbpos.tbl_category", conn);
-                MySqlDataAdapter adapter = new MySqlDataAdapter(cmd);
+                var documents = categoryCollection.Find(new BsonDocument())
+                                                  .Sort(Builders<BsonDocument>.Sort.Ascending("product_desc"))
+                                                  .ToList();
+
                 DataTable dtset = new DataTable();
-                adapter.Fill(dtset);
+                dtset.Columns.Add("cat_id");
+                dtset.Columns.Add("product_desc");
+
+                foreach (var doc in documents)
+                {
+                    dtset.Rows.Add(
+                        doc.GetValue("_id", "").ToString(),
+                        doc.Contains("product_desc") ? doc["product_desc"].AsString : ""
+                    );
+                }
 
                 bsource.DataSource = dtset;
                 DGVCategory.DataSource = bsource;
-                // hide ID column
-                if (DGVCategory.Columns.Contains("cat_id"))
-                {
-                    DGVCategory.Columns["cat_id"].Visible = false;
-                }
-            }
 
+                // Hide ID column
+                if (DGVCategory.Columns.Contains("cat_id"))
+                    DGVCategory.Columns["cat_id"].Visible = false;
+            }
             catch (Exception ex)
             {
                 MessageBox.Show("Error loading category: " + ex.Message);
@@ -53,27 +84,23 @@ namespace POS
         // ---------------------- STYLE DGV -----------------------
         void StyleDGV()
         {
+            // horizontal styles
             DGVCategory.BorderStyle = BorderStyle.None;
-            DGVCategory.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(245, 247, 250);
-            DGVCategory.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            DGVCategory.DefaultCellStyle.SelectionBackColor = Color.FromArgb(0, 153, 51);
-            DGVCategory.DefaultCellStyle.SelectionForeColor = Color.White;
-            DGVCategory.BackgroundColor = Color.White;
-            DGVCategory.EnableHeadersVisualStyles = false;
+            DGVCategory.EnableHeadersVisualStyles = false;           // required
             DGVCategory.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-            DGVCategory.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(0, 120, 215);
+
+            // Guna2 ThemeStyle header force
+            DGVCategory.ThemeStyle.HeaderStyle.BackColor = Color.HotPink;
+            DGVCategory.ThemeStyle.HeaderStyle.ForeColor = Color.White;
+            DGVCategory.ThemeStyle.HeaderStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+
+            // Also set ColumnHeadersDefaultCellStyle to be safe
+            DGVCategory.ColumnHeadersDefaultCellStyle.BackColor = Color.HotPink;
             DGVCategory.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            DGVCategory.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-            DGVCategory.DefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Regular);
+
+            // rest of your styling
+            DGVCategory.ThemeStyle.RowsStyle.Font = new Font("Segoe UI", 10, FontStyle.Regular);
             DGVCategory.RowTemplate.Height = 35;
-            DGVCategory.GridColor = Color.FromArgb(230, 230, 230);
-
-            // ✅ Fix click selection behavior
-            DGVCategory.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            DGVCategory.MultiSelect = false;
-            DGVCategory.ReadOnly = true;
-
-            // ✅ Fit inside its box
             DGVCategory.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             DGVCategory.RowHeadersVisible = false;
         }
@@ -105,10 +132,7 @@ namespace POS
         // ---------------------- ADD -----------------------
         private void btnAdd_Click(object sender, EventArgs e)
         {
-            btnAdd.Visible = false;
-            btnEdit.Enabled = false;
-            btnDelete.Enabled = false;
-            txtDescription.Enabled = true;
+            EnableEditingMode();
         }
 
         // ---------------------- SAVE -----------------------
@@ -122,29 +146,20 @@ namespace POS
 
             try
             {
-                if (conn.State != ConnectionState.Open)
-                    conn.Open();
+                var doc = new BsonDocument
+                {
+                    { "product_desc", txtDescription.Text }
+                };
 
-                cmd.CommandText = "INSERT INTO dbpos.tbl_category (product_desc) VALUES (@desc)";
-                cmd.Parameters.Clear();
-                cmd.Parameters.Add("@desc", MySqlDbType.VarChar).Value = txtDescription.Text;
+                categoryCollection.InsertOne(doc);
 
-                int rowsAffected = cmd.ExecuteNonQuery();
-                if (rowsAffected > 0)
-                    MessageBox.Show("Product description successfully added!");
-                else
-                    MessageBox.Show("Failed to add product description.");
-
+                MessageBox.Show("Category successfully added!");
                 getCategory();
                 ResetForm();
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Error adding category: " + ex.Message);
-            }
-            finally
-            {
-                conn.Close();
             }
         }
 
@@ -159,20 +174,14 @@ namespace POS
 
             try
             {
-                if (conn.State != ConnectionState.Open)
-                    conn.Open();
+                var filter = Builders<BsonDocument>.Filter.Eq("_id", ObjectId.Parse(txtID.Text));
+                var update = Builders<BsonDocument>.Update.Set("product_desc", txtDescription.Text);
+                var result = categoryCollection.UpdateOne(filter, update);
 
-                cmd.CommandText = "UPDATE dbpos.tbl_category SET product_desc = @desc WHERE cat_id = @id";
-                cmd.Parameters.Clear();
-                cmd.Parameters.Add("@desc", MySqlDbType.VarChar).Value = txtDescription.Text;
-                cmd.Parameters.Add("@id", MySqlDbType.Int32).Value = Convert.ToInt32(txtID.Text);
-
-                int rowsAffected = cmd.ExecuteNonQuery();
-
-                if (rowsAffected > 0)
+                if (result.ModifiedCount > 0)
                     MessageBox.Show("Category successfully updated!");
                 else
-                    MessageBox.Show("No record was updated. Please check the selected category.");
+                    MessageBox.Show("No record was updated.");
 
                 getCategory();
                 ResetForm();
@@ -180,10 +189,6 @@ namespace POS
             catch (Exception ex)
             {
                 MessageBox.Show("Error updating category: " + ex.Message);
-            }
-            finally
-            {
-                conn.Close();
             }
         }
 
@@ -202,19 +207,13 @@ namespace POS
 
             try
             {
-                if (conn.State != ConnectionState.Open)
-                    conn.Open();
+                var filter = Builders<BsonDocument>.Filter.Eq("_id", ObjectId.Parse(txtID.Text));
+                var deleted = categoryCollection.DeleteOne(filter);
 
-                cmd.CommandText = "DELETE FROM dbpos.tbl_category WHERE cat_id = @id";
-                cmd.Parameters.Clear();
-                cmd.Parameters.Add("@id", MySqlDbType.Int32).Value = Convert.ToInt32(txtID.Text);
-
-                int rowsAffected = cmd.ExecuteNonQuery();
-
-                if (rowsAffected > 0)
+                if (deleted.DeletedCount > 0)
                     MessageBox.Show("Category successfully deleted!");
                 else
-                    MessageBox.Show("No record was deleted. Please check the selected category.");
+                    MessageBox.Show("No record was deleted.");
 
                 getCategory();
                 txtDescription.Text = "";
@@ -223,25 +222,29 @@ namespace POS
             {
                 MessageBox.Show("Error deleting category: " + ex.Message);
             }
-            finally
-            {
-                conn.Close();
-            }
         }
 
         // ---------------------- SEARCH -----------------------
         private void txtSearch_TextChanged(object sender, EventArgs e)
         {
-            bsource.Filter = string.Format("[product_desc] LIKE '%{0}%'", txtSearch.Text);
+            try
+            {
+                if (bsource.DataSource is DataTable dt)
+                {
+                    string searchValue = txtSearch.Text.Replace("'", "''");
+                    bsource.Filter = $"CONVERT(product_desc, 'System.String') LIKE '%{searchValue}%'";
+                }
+            }
+            catch
+            {
+                bsource.RemoveFilter();
+            }
         }
 
         // ---------------------- EDIT -----------------------
         private void btnEdit_Click(object sender, EventArgs e)
         {
-            btnAdd.Enabled = false;
-            btnEdit.Visible = false;
-            btnDelete.Enabled = false;
-            txtDescription.Enabled = true;
+            EnableEditingMode();
         }
 
         // ---------------------- CLEAR -----------------------
@@ -262,6 +265,7 @@ namespace POS
         void ResetForm()
         {
             btnAdd.Visible = true;
+            btnEdit.Visible = true;
             btnEdit.Enabled = true;
             btnDelete.Enabled = true;
             txtDescription.Enabled = false;
@@ -269,17 +273,24 @@ namespace POS
             txtID.Text = "";
         }
 
-
-
-        private void txtDescription_TextChanged(object sender, EventArgs e)
+        void EnableEditingMode()
         {
-            // This event is required by the Designer. You can leave it empty.
+            btnAdd.Visible = false;
+            btnEdit.Visible = false;
+            btnDelete.Enabled = false;
+            txtDescription.Enabled = true;
         }
 
-        private void txtID_TextChanged(object sender, EventArgs e)
-        {
-            // This event is required by the Designer. You can leave it empty.
-        }
+        private void txtDescription_TextChanged(object sender, EventArgs e) { }
+        private void txtID_TextChanged(object sender, EventArgs e) { }
 
+        // ---------------------- BACK BUTTON -----------------------
+        
+
+        private void guna2PictureBox1_Click(object sender, EventArgs e)
+        {
+            // ✅ Go back to ITEMSS using the same dashboard
+            dashboard.LoadForm(new ITEMSS(dashboard));
+        }
     }
 }

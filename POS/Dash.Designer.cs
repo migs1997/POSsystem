@@ -1,208 +1,281 @@
-﻿namespace POS
+﻿
+
+using System.Drawing;
+
+namespace POS
 {
     partial class DASH
     {
         private System.ComponentModel.IContainer components = null;
 
-        private System.Windows.Forms.Panel panelProducts;
-        private System.Windows.Forms.Panel panelStock;
-        private System.Windows.Forms.Panel panelSales;
-        private System.Windows.Forms.Panel panelSold;
+        private Guna.UI2.WinForms.Guna2Panel panelProducts;
+        private Guna.UI2.WinForms.Guna2Panel panelStock;
+        private Guna.UI2.WinForms.Guna2Panel panelSold;
 
-        private System.Windows.Forms.Label lblProductsCount;
-        private System.Windows.Forms.Label lblTotalStock;
-        private System.Windows.Forms.Label lblSales;
-        private System.Windows.Forms.Label lblSold;
+        private Guna.UI2.WinForms.Guna2HtmlLabel lblProductsCount;
+        private Guna.UI2.WinForms.Guna2HtmlLabel lblTotalStock;
+        private Guna.UI2.WinForms.Guna2HtmlLabel lblSold;
 
-        private System.Windows.Forms.DataVisualization.Charting.Chart chartMonthlySales;
-        private System.Windows.Forms.DataVisualization.Charting.Chart chartTopProducts;
+        private Guna.UI2.WinForms.Guna2HtmlLabel labelProducts;
+        private Guna.UI2.WinForms.Guna2HtmlLabel labelStock;
+        private Guna.UI2.WinForms.Guna2HtmlLabel labelSold;
 
         protected override void Dispose(bool disposing)
         {
             if (disposing && (components != null))
-            {
                 components.Dispose();
-            }
             base.Dispose(disposing);
         }
 
-        #region Windows Form Designer generated code
         private void InitializeComponent()
         {
-            this.panelProducts = new System.Windows.Forms.Panel();
-            this.label1 = new System.Windows.Forms.Label();
-            this.lblProductsCount = new System.Windows.Forms.Label();
-            this.panelStock = new System.Windows.Forms.Panel();
-            this.label2 = new System.Windows.Forms.Label();
-            this.lblTotalStock = new System.Windows.Forms.Label();
-            this.panelSales = new System.Windows.Forms.Panel();
-            this.label4 = new System.Windows.Forms.Label();
-            this.lblSales = new System.Windows.Forms.Label();
-            this.panelSold = new System.Windows.Forms.Panel();
-            this.label3 = new System.Windows.Forms.Label();
-            this.lblSold = new System.Windows.Forms.Label();
+            this.panelProducts = new Guna.UI2.WinForms.Guna2Panel();
+            this.labelProducts = new Guna.UI2.WinForms.Guna2HtmlLabel();
+            this.lblProductsCount = new Guna.UI2.WinForms.Guna2HtmlLabel();
+            this.panelStock = new Guna.UI2.WinForms.Guna2Panel();
+            this.labelStock = new Guna.UI2.WinForms.Guna2HtmlLabel();
+            this.lblTotalStock = new Guna.UI2.WinForms.Guna2HtmlLabel();
+            this.panelSold = new Guna.UI2.WinForms.Guna2Panel();
+            this.labelSold = new Guna.UI2.WinForms.Guna2HtmlLabel();
+            this.lblSold = new Guna.UI2.WinForms.Guna2HtmlLabel();
             this.chartMonthlySales = new System.Windows.Forms.DataVisualization.Charting.Chart();
             this.chartTopProducts = new System.Windows.Forms.DataVisualization.Charting.Chart();
+            this.panelSales = new Guna.UI2.WinForms.Guna2Panel();
+            this.labelSales = new Guna.UI2.WinForms.Guna2HtmlLabel();
+            this.lblSales = new Guna.UI2.WinForms.Guna2HtmlLabel();
+            this.btnDaily = new Guna.UI2.WinForms.Guna2Button();
+            this.btnWeekly = new Guna.UI2.WinForms.Guna2Button();
+            this.btnMonthly = new Guna.UI2.WinForms.Guna2Button();
+            this.btnYearly = new Guna.UI2.WinForms.Guna2Button();
             this.panelProducts.SuspendLayout();
             this.panelStock.SuspendLayout();
-            this.panelSales.SuspendLayout();
             this.panelSold.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.chartMonthlySales)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.chartTopProducts)).BeginInit();
+            this.panelSales.SuspendLayout();
             this.SuspendLayout();
             // 
             // panelProducts
             // 
-            this.panelProducts.BackColor = System.Drawing.Color.DodgerBlue;
-            this.panelProducts.Controls.Add(this.label1);
+            this.panelProducts.BackColor = System.Drawing.Color.Pink;
+            this.panelProducts.BorderRadius = 15;
+            this.panelProducts.Controls.Add(this.labelProducts);
             this.panelProducts.Controls.Add(this.lblProductsCount);
-            this.panelProducts.Location = new System.Drawing.Point(34, 318);
+            this.panelProducts.FillColor = System.Drawing.Color.DarkMagenta;
+            this.panelProducts.Location = new System.Drawing.Point(28, 76);
             this.panelProducts.Name = "panelProducts";
-            this.panelProducts.Size = new System.Drawing.Size(200, 131);
+            this.panelProducts.Size = new System.Drawing.Size(250, 110);
             this.panelProducts.TabIndex = 0;
             // 
-            // label1
+            // labelProducts
             // 
-            this.label1.AutoSize = true;
-            this.label1.Font = new System.Drawing.Font("Segoe UI Semibold", 14.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label1.ForeColor = System.Drawing.Color.White;
-            this.label1.Location = new System.Drawing.Point(12, 10);
-            this.label1.Name = "label1";
-            this.label1.Size = new System.Drawing.Size(173, 25);
-            this.label1.TabIndex = 6;
-            this.label1.Text = "Total Delivery Fees";
+            this.labelProducts.BackColor = System.Drawing.Color.Transparent;
+            this.labelProducts.Font = new System.Drawing.Font("Segoe UI Semibold", 13F, System.Drawing.FontStyle.Bold);
+            this.labelProducts.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.labelProducts.Location = new System.Drawing.Point(15, 15);
+            this.labelProducts.Name = "labelProducts";
+            this.labelProducts.Size = new System.Drawing.Size(147, 25);
+            this.labelProducts.TabIndex = 0;
+            this.labelProducts.Text = "Total Delivery Fees";
             // 
             // lblProductsCount
             // 
-            this.lblProductsCount.AutoSize = true;
-            this.lblProductsCount.Font = new System.Drawing.Font("Segoe UI", 18F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblProductsCount.ForeColor = System.Drawing.Color.White;
-            this.lblProductsCount.Location = new System.Drawing.Point(21, 56);
+            this.lblProductsCount.BackColor = System.Drawing.Color.Transparent;
+            this.lblProductsCount.Font = new System.Drawing.Font("Segoe UI", 18F, System.Drawing.FontStyle.Bold);
+            this.lblProductsCount.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.lblProductsCount.Location = new System.Drawing.Point(15, 55);
             this.lblProductsCount.Name = "lblProductsCount";
-            this.lblProductsCount.Size = new System.Drawing.Size(65, 32);
-            this.lblProductsCount.TabIndex = 0;
-            this.lblProductsCount.Text = "0 DF";
+            this.lblProductsCount.Size = new System.Drawing.Size(67, 34);
+            this.lblProductsCount.TabIndex = 1;
+            this.lblProductsCount.Text = "₱0.00";
             // 
             // panelStock
             // 
-            this.panelStock.BackColor = System.Drawing.Color.MediumSeaGreen;
-            this.panelStock.Controls.Add(this.label2);
+            this.panelStock.BackColor = System.Drawing.Color.Pink;
+            this.panelStock.BorderRadius = 15;
+            this.panelStock.Controls.Add(this.labelStock);
             this.panelStock.Controls.Add(this.lblTotalStock);
-            this.panelStock.Location = new System.Drawing.Point(34, 44);
+            this.panelStock.FillColor = System.Drawing.Color.DarkMagenta;
+            this.panelStock.ForeColor = System.Drawing.Color.Crimson;
+            this.panelStock.Location = new System.Drawing.Point(28, 206);
             this.panelStock.Name = "panelStock";
-            this.panelStock.Size = new System.Drawing.Size(200, 131);
+            this.panelStock.Size = new System.Drawing.Size(250, 110);
             this.panelStock.TabIndex = 1;
             // 
-            // label2
+            // labelStock
             // 
-            this.label2.AutoSize = true;
-            this.label2.Font = new System.Drawing.Font("Segoe UI Semibold", 14.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label2.ForeColor = System.Drawing.Color.White;
-            this.label2.Location = new System.Drawing.Point(17, 10);
-            this.label2.Name = "label2";
-            this.label2.Size = new System.Drawing.Size(66, 25);
-            this.label2.TabIndex = 7;
-            this.label2.Text = "Stocks";
+            this.labelStock.BackColor = System.Drawing.Color.Transparent;
+            this.labelStock.Font = new System.Drawing.Font("Segoe UI Semibold", 13F, System.Drawing.FontStyle.Bold);
+            this.labelStock.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.labelStock.Location = new System.Drawing.Point(15, 15);
+            this.labelStock.Name = "labelStock";
+            this.labelStock.Size = new System.Drawing.Size(52, 25);
+            this.labelStock.TabIndex = 0;
+            this.labelStock.Text = "Stocks";
             // 
             // lblTotalStock
             // 
-            this.lblTotalStock.AutoSize = true;
-            this.lblTotalStock.Font = new System.Drawing.Font("Segoe UI", 18F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblTotalStock.ForeColor = System.Drawing.Color.White;
-            this.lblTotalStock.Location = new System.Drawing.Point(17, 56);
+            this.lblTotalStock.BackColor = System.Drawing.Color.Transparent;
+            this.lblTotalStock.Font = new System.Drawing.Font("Segoe UI", 18F, System.Drawing.FontStyle.Bold);
+            this.lblTotalStock.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.lblTotalStock.Location = new System.Drawing.Point(15, 55);
             this.lblTotalStock.Name = "lblTotalStock";
-            this.lblTotalStock.Size = new System.Drawing.Size(125, 32);
-            this.lblTotalStock.TabIndex = 0;
-            this.lblTotalStock.Text = "0 in Stock";
-            // 
-            // panelSales
-            // 
-            this.panelSales.BackColor = System.Drawing.Color.Orange;
-            this.panelSales.Controls.Add(this.label4);
-            this.panelSales.Controls.Add(this.lblSales);
-            this.panelSales.Location = new System.Drawing.Point(34, 455);
-            this.panelSales.Name = "panelSales";
-            this.panelSales.Size = new System.Drawing.Size(200, 131);
-            this.panelSales.TabIndex = 2;
-            // 
-            // label4
-            // 
-            this.label4.AutoSize = true;
-            this.label4.Font = new System.Drawing.Font("Segoe UI Semibold", 14.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label4.ForeColor = System.Drawing.Color.White;
-            this.label4.Location = new System.Drawing.Point(20, 10);
-            this.label4.Name = "label4";
-            this.label4.Size = new System.Drawing.Size(101, 25);
-            this.label4.TabIndex = 7;
-            this.label4.Text = "Total Sales";
-            // 
-            // lblSales
-            // 
-            this.lblSales.AutoSize = true;
-            this.lblSales.Font = new System.Drawing.Font("Segoe UI", 18F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblSales.ForeColor = System.Drawing.Color.White;
-            this.lblSales.Location = new System.Drawing.Point(20, 56);
-            this.lblSales.Name = "lblSales";
-            this.lblSales.Size = new System.Drawing.Size(78, 32);
-            this.lblSales.TabIndex = 0;
-            this.lblSales.Text = "₱0.00";
+            this.lblTotalStock.Size = new System.Drawing.Size(17, 34);
+            this.lblTotalStock.TabIndex = 1;
+            this.lblTotalStock.Text = "0";
             // 
             // panelSold
             // 
-            this.panelSold.BackColor = System.Drawing.Color.Crimson;
-            this.panelSold.Controls.Add(this.label3);
+            this.panelSold.BackColor = System.Drawing.Color.Pink;
+            this.panelSold.BorderRadius = 15;
+            this.panelSold.Controls.Add(this.labelSold);
             this.panelSold.Controls.Add(this.lblSold);
-            this.panelSold.Location = new System.Drawing.Point(34, 181);
+            this.panelSold.FillColor = System.Drawing.Color.DarkMagenta;
+            this.panelSold.ForeColor = System.Drawing.Color.Crimson;
+            this.panelSold.Location = new System.Drawing.Point(28, 336);
             this.panelSold.Name = "panelSold";
-            this.panelSold.Size = new System.Drawing.Size(200, 131);
+            this.panelSold.Size = new System.Drawing.Size(250, 110);
             this.panelSold.TabIndex = 3;
             // 
-            // label3
+            // labelSold
             // 
-            this.label3.AutoSize = true;
-            this.label3.Font = new System.Drawing.Font("Segoe UI Semibold", 14.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label3.ForeColor = System.Drawing.Color.White;
-            this.label3.Location = new System.Drawing.Point(20, 10);
-            this.label3.Name = "label3";
-            this.label3.Size = new System.Drawing.Size(94, 25);
-            this.label3.TabIndex = 7;
-            this.label3.Text = "Item Sold";
+            this.labelSold.BackColor = System.Drawing.Color.Transparent;
+            this.labelSold.Font = new System.Drawing.Font("Segoe UI Semibold", 13F, System.Drawing.FontStyle.Bold);
+            this.labelSold.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.labelSold.Location = new System.Drawing.Point(15, 15);
+            this.labelSold.Name = "labelSold";
+            this.labelSold.Size = new System.Drawing.Size(83, 25);
+            this.labelSold.TabIndex = 0;
+            this.labelSold.Text = "Items Sold";
             // 
             // lblSold
             // 
-            this.lblSold.AutoSize = true;
-            this.lblSold.Font = new System.Drawing.Font("Segoe UI", 18F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblSold.ForeColor = System.Drawing.Color.White;
-            this.lblSold.Location = new System.Drawing.Point(20, 56);
+            this.lblSold.BackColor = System.Drawing.Color.Transparent;
+            this.lblSold.Font = new System.Drawing.Font("Segoe UI", 18F, System.Drawing.FontStyle.Bold);
+            this.lblSold.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.lblSold.Location = new System.Drawing.Point(15, 55);
             this.lblSold.Name = "lblSold";
-            this.lblSold.Size = new System.Drawing.Size(85, 32);
-            this.lblSold.TabIndex = 0;
-            this.lblSold.Text = "0 Sold";
+            this.lblSold.Size = new System.Drawing.Size(17, 34);
+            this.lblSold.TabIndex = 1;
+            this.lblSold.Text = "0";
             // 
             // chartMonthlySales
             // 
-            this.chartMonthlySales.Location = new System.Drawing.Point(252, 353);
+            this.chartMonthlySales.BackColor = System.Drawing.Color.WhiteSmoke;
+            this.chartMonthlySales.Location = new System.Drawing.Point(308, 336);
             this.chartMonthlySales.Name = "chartMonthlySales";
-            this.chartMonthlySales.Size = new System.Drawing.Size(735, 233);
-            this.chartMonthlySales.TabIndex = 4;
+            this.chartMonthlySales.Size = new System.Drawing.Size(605, 240);
+            this.chartMonthlySales.TabIndex = 5;
             // 
             // chartTopProducts
             // 
-            this.chartTopProducts.Location = new System.Drawing.Point(252, 44);
+            this.chartTopProducts.BackColor = System.Drawing.Color.WhiteSmoke;
+            this.chartTopProducts.Location = new System.Drawing.Point(308, 76);
             this.chartTopProducts.Name = "chartTopProducts";
-            this.chartTopProducts.Size = new System.Drawing.Size(735, 303);
-            this.chartTopProducts.TabIndex = 5;
+            this.chartTopProducts.Size = new System.Drawing.Size(700, 240);
+            this.chartTopProducts.TabIndex = 4;
+            // 
+            // panelSales
+            // 
+            this.panelSales.BackColor = System.Drawing.Color.Pink;
+            this.panelSales.BorderRadius = 15;
+            this.panelSales.Controls.Add(this.labelSales);
+            this.panelSales.Controls.Add(this.lblSales);
+            this.panelSales.FillColor = System.Drawing.Color.DarkMagenta;
+            this.panelSales.ForeColor = System.Drawing.Color.Crimson;
+            this.panelSales.Location = new System.Drawing.Point(28, 466);
+            this.panelSales.Name = "panelSales";
+            this.panelSales.Size = new System.Drawing.Size(250, 110);
+            this.panelSales.TabIndex = 2;
+            // 
+            // labelSales
+            // 
+            this.labelSales.BackColor = System.Drawing.Color.Transparent;
+            this.labelSales.Font = new System.Drawing.Font("Segoe UI Semibold", 13F, System.Drawing.FontStyle.Bold);
+            this.labelSales.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.labelSales.Location = new System.Drawing.Point(15, 15);
+            this.labelSales.Name = "labelSales";
+            this.labelSales.Size = new System.Drawing.Size(84, 25);
+            this.labelSales.TabIndex = 0;
+            this.labelSales.Text = "Total Sales";
+            // 
+            // lblSales
+            // 
+            this.lblSales.BackColor = System.Drawing.Color.Transparent;
+            this.lblSales.Font = new System.Drawing.Font("Segoe UI", 18F, System.Drawing.FontStyle.Bold);
+            this.lblSales.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.lblSales.Location = new System.Drawing.Point(15, 55);
+            this.lblSales.Name = "lblSales";
+            this.lblSales.Size = new System.Drawing.Size(67, 34);
+            this.lblSales.TabIndex = 1;
+            this.lblSales.Text = "₱0.00";
+            // 
+            // btnDaily
+            // 
+            this.btnDaily.BorderRadius = 5;
+            this.btnDaily.FillColor = System.Drawing.Color.DarkMagenta;
+            this.btnDaily.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.btnDaily.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.btnDaily.HoverState.FillColor = System.Drawing.Color.MediumPurple;
+            this.btnDaily.Location = new System.Drawing.Point(928, 531);
+            this.btnDaily.Name = "btnDaily";
+            this.btnDaily.Size = new System.Drawing.Size(80, 45);
+            this.btnDaily.TabIndex = 6;
+            this.btnDaily.Text = "Daily";
+            // 
+            // btnWeekly
+            // 
+            this.btnWeekly.BorderRadius = 5;
+            this.btnWeekly.FillColor = System.Drawing.Color.DarkMagenta;
+            this.btnWeekly.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.btnWeekly.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.btnWeekly.HoverState.FillColor = System.Drawing.Color.MediumPurple;
+            this.btnWeekly.Location = new System.Drawing.Point(928, 466);
+            this.btnWeekly.Name = "btnWeekly";
+            this.btnWeekly.Size = new System.Drawing.Size(80, 45);
+            this.btnWeekly.TabIndex = 7;
+            this.btnWeekly.Text = "Weekly";
+            // 
+            // btnMonthly
+            // 
+            this.btnMonthly.BorderRadius = 5;
+            this.btnMonthly.FillColor = System.Drawing.Color.DarkMagenta;
+            this.btnMonthly.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.btnMonthly.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.btnMonthly.HoverState.FillColor = System.Drawing.Color.MediumPurple;
+            this.btnMonthly.Location = new System.Drawing.Point(928, 401);
+            this.btnMonthly.Name = "btnMonthly";
+            this.btnMonthly.Size = new System.Drawing.Size(80, 45);
+            this.btnMonthly.TabIndex = 8;
+            this.btnMonthly.Text = "Monthly";
+            // 
+            // btnYearly
+            // 
+            this.btnYearly.BorderRadius = 5;
+            this.btnYearly.FillColor = System.Drawing.Color.DarkMagenta;
+            this.btnYearly.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.btnYearly.ForeColor = System.Drawing.Color.LavenderBlush;
+            this.btnYearly.HoverState.FillColor = System.Drawing.Color.MediumPurple;
+            this.btnYearly.Location = new System.Drawing.Point(928, 336);
+            this.btnYearly.Name = "btnYearly";
+            this.btnYearly.Size = new System.Drawing.Size(80, 45);
+            this.btnYearly.TabIndex = 9;
+            this.btnYearly.Text = "Yearly";
             // 
             // DASH
             // 
-            this.BackColor = System.Drawing.SystemColors.InactiveCaption;
-            this.ClientSize = new System.Drawing.Size(1033, 623);
+            this.BackColor = System.Drawing.Color.Pink;
+            this.ClientSize = new System.Drawing.Size(1040, 600);
             this.Controls.Add(this.panelProducts);
             this.Controls.Add(this.panelStock);
-            this.Controls.Add(this.panelSales);
             this.Controls.Add(this.panelSold);
-            this.Controls.Add(this.chartMonthlySales);
+            this.Controls.Add(this.panelSales);
             this.Controls.Add(this.chartTopProducts);
+            this.Controls.Add(this.btnDaily);
+            this.Controls.Add(this.btnWeekly);
+            this.Controls.Add(this.btnMonthly);
+            this.Controls.Add(this.btnYearly);
+            this.Controls.Add(this.chartMonthlySales);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
             this.Name = "DASH";
             this.Text = "Dashboard";
@@ -211,20 +284,20 @@
             this.panelProducts.PerformLayout();
             this.panelStock.ResumeLayout(false);
             this.panelStock.PerformLayout();
-            this.panelSales.ResumeLayout(false);
-            this.panelSales.PerformLayout();
             this.panelSold.ResumeLayout(false);
             this.panelSold.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.chartMonthlySales)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.chartTopProducts)).EndInit();
+            this.panelSales.ResumeLayout(false);
+            this.panelSales.PerformLayout();
             this.ResumeLayout(false);
 
         }
-        #endregion
 
-        private System.Windows.Forms.Label label1;
-        private System.Windows.Forms.Label label2;
-        private System.Windows.Forms.Label label4;
-        private System.Windows.Forms.Label label3;
+        private System.Windows.Forms.DataVisualization.Charting.Chart chartMonthlySales;
+        private System.Windows.Forms.DataVisualization.Charting.Chart chartTopProducts;
+        private Guna.UI2.WinForms.Guna2Panel panelSales;
+        private Guna.UI2.WinForms.Guna2HtmlLabel labelSales;
+        private Guna.UI2.WinForms.Guna2HtmlLabel lblSales;
     }
 }

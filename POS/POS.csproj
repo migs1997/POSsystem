@@ -1,256 +1,56 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+﻿<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+
   <PropertyGroup>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ProjectGuid>{6ABE08B8-6AE8-4E5A-8BFD-5CD09E2065B2}</ProjectGuid>
     <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>10.0</LangVersion>
     <RootNamespace>POS</RootNamespace>
     <AssemblyName>POS</AssemblyName>
-    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
-    <FileAlignment>512</FileAlignment>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- Keep the properties to handle binding redirects automatically -->
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
-    <Deterministic>true</Deterministic>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <!-- Keep the warning suppression for a clean build log -->
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
   </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <PlatformTarget>AnyCPU</PlatformTarget>
-    <DebugSymbols>true</DebugSymbols>
-    <DebugType>full</DebugType>
-    <Optimize>false</Optimize>
-    <OutputPath>bin\Debug\</OutputPath>
-    <DefineConstants>DEBUG;TRACE</DefineConstants>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <PlatformTarget>AnyCPU</PlatformTarget>
-    <DebugType>pdbonly</DebugType>
-    <Optimize>true</Optimize>
-    <OutputPath>bin\Release\</OutputPath>
-    <DefineConstants>TRACE</DefineConstants>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
-  </PropertyGroup>
+
   <ItemGroup>
-    <Reference Include="CrystalDecisions.CrystalReports.Engine, Version=13.0.4000.0, Culture=neutral, PublicKeyToken=692fbea5521e1304, processorArchitecture=MSIL" />
-    <Reference Include="CrystalDecisions.ReportSource, Version=13.0.4000.0, Culture=neutral, PublicKeyToken=692fbea5521e1304, processorArchitecture=MSIL" />
-    <Reference Include="CrystalDecisions.Shared, Version=13.0.4000.0, Culture=neutral, PublicKeyToken=692fbea5521e1304, processorArchitecture=MSIL" />
-    <Reference Include="CrystalDecisions.Windows.Forms, Version=13.0.4000.0, Culture=neutral, PublicKeyToken=692fbea5521e1304, processorArchitecture=MSIL" />
-    <Reference Include="MySql.Data, Version=6.10.7.0, Culture=neutral, PublicKeyToken=c5687fc88969c44d, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>..\..\..\..\OneDrive\Documents\MySQL\MySql.Data.dll</HintPath>
-    </Reference>
-    <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
-      <HintPath>..\packages\Newtonsoft.Json.13.0.4\lib\net45\Newtonsoft.Json.dll</HintPath>
-    </Reference>
-    <Reference Include="System" />
-    <Reference Include="System.Core" />
-    <Reference Include="System.Web" />
-    <Reference Include="System.Web.Services" />
-    <Reference Include="System.Windows.Forms.DataVisualization" />
-    <Reference Include="System.Xml.Linq" />
-    <Reference Include="System.Data.DataSetExtensions" />
-    <Reference Include="Microsoft.CSharp" />
-    <Reference Include="System.Data" />
-    <Reference Include="System.Deployment" />
-    <Reference Include="System.Drawing" />
-    <Reference Include="System.Net.Http" />
-    <Reference Include="System.Windows.Forms" />
-    <Reference Include="System.Xml" />
+    <PackageReference Include="Guna.UI2.WinForms" Version="2.0.4.7" />
+    <PackageReference Include="MongoDB.Driver" Version="2.22.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="QRCoder" Version="1.7.0" />
+    
+    <!-- FIX: Use consistent, modern versions for MongoDB packages (2.28.0) -->
+    
+    <!-- 🛑 FIX: Updated System.Buffers version to 4.6.0 (was 4.5.1) to meet SharpCompress's requirement. -->
+    <PackageReference Include="System.Buffers" Version="4.6.1" />
+    <!-- 🛑 FIX: Updated System.Runtime.CompilerServices.Unsafe version to 6.1.0 (was 6.0.0) to meet Snappier's requirement. -->
+    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2" />
+    
+    <!-- Updated other packages to ensure compatibility -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="9.0.10" />
+    <PackageReference Include="SharpCompress" Version="0.41.0" />
+    <PackageReference Include="Snappier" Version="1.2.0" />
   </ItemGroup>
+
   <ItemGroup>
-    <Compile Include="AdminFrm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="AdminFrm.Designer.cs">
-      <DependentUpon>AdminFrm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="CartItemControl.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="CartItemControl.Designer.cs">
-      <DependentUpon>CartItemControl.cs</DependentUpon>
-    </Compile>
-    <Compile Include="CategoryFrm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="CategoryFrm.Designer.cs">
-      <DependentUpon>CategoryFrm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="DashboardFrm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="DashboardFrm.Designer.cs">
-      <DependentUpon>DashboardFrm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="EmployeesFrm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="EmployeesFrm.Designer.cs">
-      <DependentUpon>EmployeesFrm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="Dash.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Dash.Designer.cs">
-      <DependentUpon>Dash.cs</DependentUpon>
-    </Compile>
-    <Compile Include="Form2.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Form2.Designer.cs">
-      <DependentUpon>Form2.cs</DependentUpon>
-    </Compile>
-    <Compile Include="NotificationFrm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="NotificationFrm.Designer.cs">
-      <DependentUpon>NotificationFrm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="OrderCard.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="OrderCard.Designer.cs">
-      <DependentUpon>OrderCard.cs</DependentUpon>
-    </Compile>
-    <Compile Include="OrderDetailsFrm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="OrderDetailsFrm.Designer.cs">
-      <DependentUpon>OrderDetailsFrm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="ReportsForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="ReportsForm.Designer.cs">
-      <DependentUpon>ReportsForm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="PaymentForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="PaymentForm.Designer.cs">
-      <DependentUpon>PaymentForm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="PosnewFrm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="PosnewFrm.Designer.cs">
-      <DependentUpon>PosnewFrm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="LogInFrm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="LogInFrm.Designer.cs">
-      <DependentUpon>LogInFrm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="ProductCard.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="ProductCard.Designer.cs">
-      <DependentUpon>ProductCard.cs</DependentUpon>
-    </Compile>
-    <Compile Include="ProductsFrm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="ProductsFrm.Designer.cs">
-      <DependentUpon>ProductsFrm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="Program.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Session.cs" />
-    <Compile Include="StockFrm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="StockFrm.Designer.cs">
-      <DependentUpon>StockFrm.cs</DependentUpon>
-    </Compile>
-    <EmbeddedResource Include="AdminFrm.resx">
-      <DependentUpon>AdminFrm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="CartItemControl.resx">
-      <DependentUpon>CartItemControl.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="CategoryFrm.resx">
-      <DependentUpon>CategoryFrm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="DashboardFrm.resx">
-      <DependentUpon>DashboardFrm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="EmployeesFrm.resx">
-      <DependentUpon>EmployeesFrm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Dash.resx">
-      <DependentUpon>Dash.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Form2.resx">
-      <DependentUpon>Form2.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="OrderCard.resx">
-      <DependentUpon>OrderCard.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="OrderDetailsFrm.resx">
-      <DependentUpon>OrderDetailsFrm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="ReportsForm.resx">
-      <DependentUpon>ReportsForm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="LogInFrm.resx">
-      <DependentUpon>LogInFrm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="PaymentForm.resx">
-      <DependentUpon>PaymentForm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="PosnewFrm.resx">
-      <DependentUpon>PosnewFrm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="ProductCard.resx">
-      <DependentUpon>ProductCard.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="ProductsFrm.resx">
-      <DependentUpon>ProductsFrm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Properties\Resources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
-      <SubType>Designer</SubType>
-    </EmbeddedResource>
-    <Compile Include="Properties\Resources.Designer.cs">
+    <Reference Include="System.Windows.Forms.DataVisualization" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Properties\Resources.Designer.cs">
+      <DesignTime>True</DesignTime>
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
-      <DesignTime>True</DesignTime>
     </Compile>
-    <EmbeddedResource Include="StockFrm.resx">
-      <DependentUpon>StockFrm.cs</DependentUpon>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Properties\Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
     </EmbeddedResource>
-    <None Include="packages.config" />
-    <None Include="Properties\Settings.settings">
-      <Generator>SettingsSingleFileGenerator</Generator>
-      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
-    </None>
-    <Compile Include="Properties\Settings.Designer.cs">
-      <AutoGen>True</AutoGen>
-      <DependentUpon>Settings.settings</DependentUpon>
-      <DesignTimeSharedInput>True</DesignTimeSharedInput>
-    </Compile>
   </ItemGroup>
-  <ItemGroup>
-    <None Include="App.config" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="Resources\back.png" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="Resources\back1.png" />
-  </ItemGroup>
-  <ItemGroup>
-    <Service Include="{C0C07587-41A7-46C8-8FBD-3F9C8EBE2DDC}" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="Properties\icons8-image-100.png" />
-  </ItemGroup>
-  <ItemGroup>
-    <Folder Include="NewFolder1\" />
-  </ItemGroup>
-  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+
 </Project>

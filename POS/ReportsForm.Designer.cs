@@ -17,91 +17,108 @@
 
         private void InitializeComponent()
         {
-            this.datePicker = new System.Windows.Forms.DateTimePicker();
-            this.btnFilter = new System.Windows.Forms.Button();
-            this.btnPrint = new System.Windows.Forms.Button();
-            this.dgvTransactions = new System.Windows.Forms.DataGridView();
-            this.dgvProducts = new System.Windows.Forms.DataGridView();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle7 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle8 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle9 = new System.Windows.Forms.DataGridViewCellStyle();
+            this.datePicker = new Guna.UI2.WinForms.Guna2DateTimePicker();
+            this.btnPrint = new Guna.UI2.WinForms.Guna2Button();
+            this.dgvTransactions = new Guna.UI2.WinForms.Guna2DataGridView();
             this.lblTotalSales = new System.Windows.Forms.Label();
             this.label1 = new System.Windows.Forms.Label();
-            this.rbDaily = new System.Windows.Forms.RadioButton();
-            this.rbTransaction = new System.Windows.Forms.RadioButton();
-            this.rbMonthly = new System.Windows.Forms.RadioButton();
-            this.rbAll = new System.Windows.Forms.RadioButton();
-            this.label2 = new System.Windows.Forms.Label();
-            this.searchLabel = new System.Windows.Forms.Label();
-            this.txtSearch = new System.Windows.Forms.TextBox();
+            this.txtSearch = new Guna.UI2.WinForms.Guna2TextBox();
+            this.cbReportType = new Guna.UI2.WinForms.Guna2ComboBox();
+            this.guna2Panel1 = new Guna.UI2.WinForms.Guna2Panel();
             ((System.ComponentModel.ISupportInitialize)(this.dgvTransactions)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.dgvProducts)).BeginInit();
+            this.guna2Panel1.SuspendLayout();
             this.SuspendLayout();
             // 
             // datePicker
             // 
-            this.datePicker.Location = new System.Drawing.Point(63, 72);
+            this.datePicker.BorderRadius = 8;
+            this.datePicker.Checked = true;
+            this.datePicker.FillColor = System.Drawing.Color.White;
+            this.datePicker.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.datePicker.Format = System.Windows.Forms.DateTimePickerFormat.Long;
+            this.datePicker.Location = new System.Drawing.Point(64, 70);
+            this.datePicker.MaxDate = new System.DateTime(9998, 12, 31, 0, 0, 0, 0);
+            this.datePicker.MinDate = new System.DateTime(1753, 1, 1, 0, 0, 0, 0);
             this.datePicker.Name = "datePicker";
-            this.datePicker.Size = new System.Drawing.Size(180, 20);
+            this.datePicker.Size = new System.Drawing.Size(220, 26);
             this.datePicker.TabIndex = 1;
-            // 
-            // btnFilter
-            // 
-            this.btnFilter.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(52)))), ((int)(((byte)(152)))), ((int)(((byte)(219)))));
-            this.btnFilter.FlatAppearance.BorderSize = 0;
-            this.btnFilter.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnFilter.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-            this.btnFilter.ForeColor = System.Drawing.Color.White;
-            this.btnFilter.Location = new System.Drawing.Point(253, 70);
-            this.btnFilter.Name = "btnFilter";
-            this.btnFilter.Size = new System.Drawing.Size(70, 26);
-            this.btnFilter.TabIndex = 2;
-            this.btnFilter.Text = "Filter";
-            this.btnFilter.UseVisualStyleBackColor = false;
-            this.btnFilter.Click += new System.EventHandler(this.btnFilter_Click);
+            this.datePicker.Value = new System.DateTime(2025, 10, 29, 23, 18, 36, 43);
             // 
             // btnPrint
             // 
-            this.btnPrint.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(39)))), ((int)(((byte)(174)))), ((int)(((byte)(96)))));
-            this.btnPrint.FlatAppearance.BorderSize = 0;
-            this.btnPrint.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnPrint.BorderRadius = 8;
+            this.btnPrint.FillColor = System.Drawing.Color.DarkMagenta;
             this.btnPrint.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
             this.btnPrint.ForeColor = System.Drawing.Color.White;
-            this.btnPrint.Location = new System.Drawing.Point(695, 66);
+            this.btnPrint.Location = new System.Drawing.Point(313, 70);
             this.btnPrint.Name = "btnPrint";
             this.btnPrint.Size = new System.Drawing.Size(70, 26);
             this.btnPrint.TabIndex = 3;
             this.btnPrint.Text = "Print";
-            this.btnPrint.UseVisualStyleBackColor = false;
             this.btnPrint.Click += new System.EventHandler(this.btnPrint_Click);
             // 
             // dgvTransactions
             // 
-            this.dgvTransactions.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
-            this.dgvTransactions.BackgroundColor = System.Drawing.Color.White;
-            this.dgvTransactions.Location = new System.Drawing.Point(12, 115);
+            dataGridViewCellStyle7.BackColor = System.Drawing.Color.WhiteSmoke;
+            this.dgvTransactions.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle7;
+            this.dgvTransactions.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.dgvTransactions.BorderStyle = System.Windows.Forms.BorderStyle.Fixed3D;
+            dataGridViewCellStyle8.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle8.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(52)))), ((int)(((byte)(152)))), ((int)(((byte)(219)))));
+            dataGridViewCellStyle8.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle8.ForeColor = System.Drawing.Color.White;
+            dataGridViewCellStyle8.SelectionBackColor = System.Drawing.SystemColors.Highlight;
+            dataGridViewCellStyle8.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
+            dataGridViewCellStyle8.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dgvTransactions.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle8;
+            dataGridViewCellStyle9.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle9.BackColor = System.Drawing.Color.White;
+            dataGridViewCellStyle9.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle9.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(71)))), ((int)(((byte)(69)))), ((int)(((byte)(94)))));
+            dataGridViewCellStyle9.SelectionBackColor = System.Drawing.Color.LightBlue;
+            dataGridViewCellStyle9.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(71)))), ((int)(((byte)(69)))), ((int)(((byte)(94)))));
+            dataGridViewCellStyle9.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
+            this.dgvTransactions.DefaultCellStyle = dataGridViewCellStyle9;
+            this.dgvTransactions.GridColor = System.Drawing.Color.LightGray;
+            this.dgvTransactions.Location = new System.Drawing.Point(22, 0);
             this.dgvTransactions.Name = "dgvTransactions";
             this.dgvTransactions.ReadOnly = true;
             this.dgvTransactions.RowHeadersVisible = false;
-            this.dgvTransactions.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            this.dgvTransactions.Size = new System.Drawing.Size(1013, 295);
+            this.dgvTransactions.RowTemplate.Height = 30;
+            this.dgvTransactions.Size = new System.Drawing.Size(974, 422);
             this.dgvTransactions.TabIndex = 11;
-            this.dgvTransactions.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvTransactions_CellClick);
-            // 
-            // dgvProducts
-            // 
-            this.dgvProducts.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
-            this.dgvProducts.BackgroundColor = System.Drawing.Color.White;
-            this.dgvProducts.Location = new System.Drawing.Point(12, 445);
-            this.dgvProducts.Name = "dgvProducts";
-            this.dgvProducts.ReadOnly = true;
-            this.dgvProducts.RowHeadersVisible = false;
-            this.dgvProducts.Size = new System.Drawing.Size(1013, 130);
-            this.dgvProducts.TabIndex = 13;
+            this.dgvTransactions.ThemeStyle.AlternatingRowsStyle.BackColor = System.Drawing.Color.WhiteSmoke;
+            this.dgvTransactions.ThemeStyle.AlternatingRowsStyle.Font = null;
+            this.dgvTransactions.ThemeStyle.AlternatingRowsStyle.ForeColor = System.Drawing.Color.Empty;
+            this.dgvTransactions.ThemeStyle.AlternatingRowsStyle.SelectionBackColor = System.Drawing.Color.Empty;
+            this.dgvTransactions.ThemeStyle.AlternatingRowsStyle.SelectionForeColor = System.Drawing.Color.Empty;
+            this.dgvTransactions.ThemeStyle.BackColor = System.Drawing.Color.White;
+            this.dgvTransactions.ThemeStyle.GridColor = System.Drawing.Color.LightGray;
+            this.dgvTransactions.ThemeStyle.HeaderStyle.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(52)))), ((int)(((byte)(152)))), ((int)(((byte)(219)))));
+            this.dgvTransactions.ThemeStyle.HeaderStyle.BorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None;
+            this.dgvTransactions.ThemeStyle.HeaderStyle.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.dgvTransactions.ThemeStyle.HeaderStyle.ForeColor = System.Drawing.Color.White;
+            this.dgvTransactions.ThemeStyle.HeaderStyle.HeaightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            this.dgvTransactions.ThemeStyle.HeaderStyle.Height = 23;
+            this.dgvTransactions.ThemeStyle.ReadOnly = true;
+            this.dgvTransactions.ThemeStyle.RowsStyle.BackColor = System.Drawing.Color.White;
+            this.dgvTransactions.ThemeStyle.RowsStyle.BorderStyle = System.Windows.Forms.DataGridViewCellBorderStyle.SingleHorizontal;
+            this.dgvTransactions.ThemeStyle.RowsStyle.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.dgvTransactions.ThemeStyle.RowsStyle.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(71)))), ((int)(((byte)(69)))), ((int)(((byte)(94)))));
+            this.dgvTransactions.ThemeStyle.RowsStyle.Height = 30;
+            this.dgvTransactions.ThemeStyle.RowsStyle.SelectionBackColor = System.Drawing.Color.LightBlue;
+            this.dgvTransactions.ThemeStyle.RowsStyle.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(71)))), ((int)(((byte)(69)))), ((int)(((byte)(94)))));
             // 
             // lblTotalSales
             // 
             this.lblTotalSales.AutoSize = true;
             this.lblTotalSales.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.lblTotalSales.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(41)))), ((int)(((byte)(128)))), ((int)(((byte)(185)))));
-            this.lblTotalSales.Location = new System.Drawing.Point(15, 585);
+            this.lblTotalSales.ForeColor = System.Drawing.Color.DarkMagenta;
+            this.lblTotalSales.Location = new System.Drawing.Point(12, 579);
             this.lblTotalSales.Name = "lblTotalSales";
             this.lblTotalSales.Size = new System.Drawing.Size(125, 19);
             this.lblTotalSales.TabIndex = 14;
@@ -110,96 +127,72 @@
             // label1
             // 
             this.label1.AutoSize = true;
-            this.label1.Font = new System.Drawing.Font("Verdana", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label1.Location = new System.Drawing.Point(11, 75);
+            this.label1.Font = new System.Drawing.Font("Verdana", 9.75F, System.Drawing.FontStyle.Bold);
+            this.label1.Location = new System.Drawing.Point(12, 73);
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(46, 16);
             this.label1.TabIndex = 4;
             this.label1.Text = "Date:";
             // 
-            // rbDaily
-            // 
-            this.rbDaily.Font = new System.Drawing.Font("Gadugi", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.rbDaily.Location = new System.Drawing.Point(422, 69);
-            this.rbDaily.Name = "rbDaily";
-            this.rbDaily.Size = new System.Drawing.Size(59, 24);
-            this.rbDaily.TabIndex = 8;
-            this.rbDaily.Text = "Daily Report";
-            // 
-            // rbTransaction
-            // 
-            this.rbTransaction.Font = new System.Drawing.Font("Gadugi", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.rbTransaction.Location = new System.Drawing.Point(489, 68);
-            this.rbTransaction.Name = "rbTransaction";
-            this.rbTransaction.Size = new System.Drawing.Size(100, 24);
-            this.rbTransaction.TabIndex = 9;
-            this.rbTransaction.Text = "Transaction Detail";
-            // 
-            // rbMonthly
-            // 
-            this.rbMonthly.Font = new System.Drawing.Font("Gadugi", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.rbMonthly.Location = new System.Drawing.Point(595, 68);
-            this.rbMonthly.Name = "rbMonthly";
-            this.rbMonthly.Size = new System.Drawing.Size(81, 24);
-            this.rbMonthly.TabIndex = 10;
-            this.rbMonthly.Text = "Monthly Report";
-            // 
-            // rbAll
-            // 
-            this.rbAll.Checked = true;
-            this.rbAll.Font = new System.Drawing.Font("Gadugi", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.rbAll.Location = new System.Drawing.Point(372, 69);
-            this.rbAll.Name = "rbAll";
-            this.rbAll.Size = new System.Drawing.Size(44, 24);
-            this.rbAll.TabIndex = 7;
-            this.rbAll.TabStop = true;
-            this.rbAll.Text = "All Transactions";
-            // 
-            // label2
-            // 
-            this.label2.AutoSize = true;
-            this.label2.Font = new System.Drawing.Font("Segoe UI Semibold", 12F, System.Drawing.FontStyle.Bold);
-            this.label2.Location = new System.Drawing.Point(450, 420);
-            this.label2.Name = "label2";
-            this.label2.Size = new System.Drawing.Size(146, 21);
-            this.label2.TabIndex = 12;
-            this.label2.Text = "PRODUCT DETAILS";
-            // 
-            // searchLabel
-            // 
-            this.searchLabel.AutoSize = true;
-            this.searchLabel.Font = new System.Drawing.Font("Gadugi", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.searchLabel.Location = new System.Drawing.Point(787, 70);
-            this.searchLabel.Name = "searchLabel";
-            this.searchLabel.Size = new System.Drawing.Size(52, 17);
-            this.searchLabel.TabIndex = 5;
-            this.searchLabel.Text = "Search:";
-            // 
             // txtSearch
             // 
-            this.txtSearch.Location = new System.Drawing.Point(845, 70);
+            this.txtSearch.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtSearch.BorderRadius = 8;
+            this.txtSearch.Cursor = System.Windows.Forms.Cursors.IBeam;
+            this.txtSearch.DefaultText = "";
+            this.txtSearch.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.txtSearch.Location = new System.Drawing.Point(845, 41);
             this.txtSearch.Name = "txtSearch";
-            this.txtSearch.Size = new System.Drawing.Size(180, 20);
+            this.txtSearch.PlaceholderText = "Search...";
+            this.txtSearch.SelectedText = "";
+            this.txtSearch.Size = new System.Drawing.Size(186, 26);
             this.txtSearch.TabIndex = 6;
             this.txtSearch.TextChanged += new System.EventHandler(this.txtSearch_TextChanged);
             // 
+            // cbReportType
+            // 
+            this.cbReportType.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.cbReportType.BackColor = System.Drawing.Color.Transparent;
+            this.cbReportType.BorderRadius = 10;
+            this.cbReportType.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
+            this.cbReportType.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cbReportType.FocusedColor = System.Drawing.Color.FromArgb(((int)(((byte)(94)))), ((int)(((byte)(148)))), ((int)(((byte)(255)))));
+            this.cbReportType.FocusedState.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(94)))), ((int)(((byte)(148)))), ((int)(((byte)(255)))));
+            this.cbReportType.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.cbReportType.ForeColor = System.Drawing.Color.Black;
+            this.cbReportType.ItemHeight = 22;
+            this.cbReportType.Items.AddRange(new object[] {
+            "All Transactions",
+            "Daily Report",
+            "Transaction Detail",
+            "Monthly Report"});
+            this.cbReportType.Location = new System.Drawing.Point(823, 73);
+            this.cbReportType.Name = "cbReportType";
+            this.cbReportType.Size = new System.Drawing.Size(208, 28);
+            this.cbReportType.TabIndex = 7;
+            // 
+            // guna2Panel1
+            // 
+            this.guna2Panel1.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.guna2Panel1.BorderRadius = 20;
+            this.guna2Panel1.Controls.Add(this.dgvTransactions);
+            this.guna2Panel1.FillColor = System.Drawing.Color.HotPink;
+            this.guna2Panel1.Location = new System.Drawing.Point(15, 116);
+            this.guna2Panel1.Name = "guna2Panel1";
+            this.guna2Panel1.Size = new System.Drawing.Size(1016, 450);
+            this.guna2Panel1.TabIndex = 15;
+            // 
             // ReportsForm
             // 
-            this.BackColor = System.Drawing.SystemColors.InactiveCaption;
-            this.ClientSize = new System.Drawing.Size(1040, 620);
+            this.BackColor = System.Drawing.Color.Pink;
+            this.ClientSize = new System.Drawing.Size(1054, 620);
+            this.Controls.Add(this.guna2Panel1);
             this.Controls.Add(this.datePicker);
-            this.Controls.Add(this.btnFilter);
             this.Controls.Add(this.btnPrint);
             this.Controls.Add(this.label1);
-            this.Controls.Add(this.searchLabel);
             this.Controls.Add(this.txtSearch);
-            this.Controls.Add(this.rbAll);
-            this.Controls.Add(this.rbDaily);
-            this.Controls.Add(this.rbTransaction);
-            this.Controls.Add(this.rbMonthly);
-            this.Controls.Add(this.dgvTransactions);
-            this.Controls.Add(this.label2);
-            this.Controls.Add(this.dgvProducts);
+            this.Controls.Add(this.cbReportType);
             this.Controls.Add(this.lblTotalSales);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
             this.Name = "ReportsForm";
@@ -207,7 +200,7 @@
             this.Text = "Reports";
             this.Load += new System.EventHandler(this.ReportsForm_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dgvTransactions)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.dgvProducts)).EndInit();
+            this.guna2Panel1.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -215,20 +208,13 @@
 
         #endregion
 
-        private System.Windows.Forms.DateTimePicker datePicker;
-        private System.Windows.Forms.Button btnFilter;
-        private System.Windows.Forms.Button btnPrint;
-        private System.Windows.Forms.DataGridView dgvTransactions;
-        private System.Windows.Forms.DataGridView dgvProducts;
+        private Guna.UI2.WinForms.Guna2DateTimePicker datePicker;
+        private Guna.UI2.WinForms.Guna2Button btnPrint;
+        private Guna.UI2.WinForms.Guna2DataGridView dgvTransactions;
         private System.Windows.Forms.Label lblTotalSales;
         private System.Windows.Forms.Label label1;
-        private System.Windows.Forms.RadioButton rbDaily;
-        private System.Windows.Forms.RadioButton rbTransaction;
-        private System.Windows.Forms.RadioButton rbMonthly;
-        private System.Windows.Forms.RadioButton rbAll;
-        private System.Windows.Forms.Label label2;
-        private System.Windows.Forms.Label searchLabel;
-        private System.Windows.Forms.TextBox txtSearch;
-
+        private Guna.UI2.WinForms.Guna2TextBox txtSearch;
+        private Guna.UI2.WinForms.Guna2ComboBox cbReportType;
+        private Guna.UI2.WinForms.Guna2Panel guna2Panel1;
     }
 }

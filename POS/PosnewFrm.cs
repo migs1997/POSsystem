@@ -1,72 +1,118 @@
-﻿using MySql.Data.MySqlClient;
-using System;
-using System.Collections.Generic;
+﻿using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Windows.Forms;
 using System.IO;
 using System.Linq;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement.Menu;
+using System.Windows.Forms;
+using MongoDB.Bson;
+using MongoDB.Driver;
+using Guna.UI2.WinForms;
+using System.Threading.Tasks; // <-- Add this for async/await
 
 namespace POS
 {
     public partial class posnewFrm : Form
     {
-        private string connString = "server=localhost;port=3306;user id=root;password=;database=dbpos;";
-        private List<CartItem> cartItems = new List<CartItem>();
+        private MongoClient mongoClient;
+        private IMongoDatabase database;
+
         private decimal cartTotal = 0;
-
-
         private string cashierName;
         private string cashierRole;
 
         private Panel flpBottomSpacer;
-        private int bottomSpacerHeight = 30; // change this to whatever space you want
+        private int bottomSpacerHeight = 30;
 
-
-        // default constructor
         public posnewFrm()
         {
             InitializeComponent();
-
-            // in your form constructor after InitializeComponent()
             this.Resize += (s, e) => { if (flpBottomSpacer != null) EnsureFlowBottomSpacer(); };
             flpProducts.SizeChanged += (s, e) => { if (flpBottomSpacer != null) EnsureFlowBottomSpacer(); };
-
         }
 
-        // constructor with login info
-        public posnewFrm(string username, string role)
+        public posnewFrm(string username, string role) : this()
         {
-            InitializeComponent();
             txtSearch.TextChanged += TxtSearch_TextChanged;
-
             cashierName = username;
             cashierRole = role;
-
-            // update label when form loads
-            if (!string.IsNullOrEmpty(cashierName) && !string.IsNullOrEmpty(cashierRole))
-                lblCashier.Text = cashierRole + ": " + cashierName;
-            else
-                lblCashier.Text = "Cashier/Admin: ---";
+            lblCashier.Text = !string.IsNullOrEmpty(cashierName) && !string.IsNullOrEmpty(cashierRole)
+                ? $"{cashierRole}: {cashierName}"
+                : "Cashier/Admin: ---";
         }
 
-
-
-
-        public class CartItem
+        // 1. Changed to async void
+        private async void posnewFrm_Load(object sender, EventArgs e)
         {
-            public string Desc { get; set; }
-            public decimal Price { get; set; }
-            public int Quantity { get; set; }
-            public Panel Panel { get; set; }
-            public Label QtyLabel { get; set; }
-            public PictureBox Pic { get; set; }
+            try
+            {
+                // This line is fast, but subsequent calls to MongoDB are slow.
+                mongoClient = new MongoClient("mongodb+srv://MobApp:admin123@cluster0.k28aler.mongodb.net/mobapp?retryWrites=true&w=majority&appName=Cluster0");
+                database = mongoClient.GetDatabase("mobapp");
+
+                await LoadProductsAsync(); // 2. Await the async loading method
+                lblTotal.Text = "Total: ₱0.00";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error initializing POS: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
+        #region Product Loading
 
+        // 3. Changed to async Task
+        private async Task LoadProductsAsync(string filter = "")
+        {
+            flpProducts.Controls.Clear();
+            flpProducts.FlowDirection = FlowDirection.LeftToRight;
+            flpProducts.WrapContents = true;
+            flpProducts.AutoScroll = true;
+            flpProducts.Padding = new Padding(10);
 
+            try
+            {
+                var collection = database.GetCollection<BsonDocument>("products");
+                FilterDefinition<BsonDocument> filterDef = FilterDefinition<BsonDocument>.Empty;
 
+                if (!string.IsNullOrWhiteSpace(filter))
+                {
+                    var regex = new BsonRegularExpression(filter, "i");
+                    filterDef = Builders<BsonDocument>.Filter.Or(
+                        Builders<BsonDocument>.Filter.Regex("prod_desc", regex),
+                        Builders<BsonDocument>.Filter.Regex("prod_code", regex)
+                    );
+                }
+
+                // *** FIX: Use ToListAsync() and await to prevent freezing ***
+                var products = await collection.Find(filterDef).ToListAsync();
+
+                foreach (var doc in products)
+                {
+                    string name = SafeString(doc.GetValue("prod_desc", BsonNull.Value));
+                    decimal price = GetDecimalFromBson(doc.GetValue("prod_unit_price", BsonNull.Value));
+                    // Since GetImageFromBson is CPU-bound (converting Bson to Image), 
+                    // we wrap it in Task.Run() to keep the UI responsive while images load.
+                    Image img = await Task.Run(() => GetImageFromBson(doc.GetValue("product_image", BsonNull.Value)));
+
+                    var card = new ProductCard(name, price, img);
+                    card.Margin = new Padding(3);
+                    card.AddToCartClicked += (s, e) => AddToCart(name, price, img);
+
+                    flpProducts.Controls.Add(card);
+                }
+
+                EnsureFlowBottomSpacer();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error loading products: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        // 4. Changed to async void
+        private async void TxtSearch_TextChanged(object sender, EventArgs e)
+        {
+            await LoadProductsAsync(txtSearch.Text.Trim());
+        }
 
         private void EnsureFlowBottomSpacer()
         {
@@ -81,95 +127,28 @@ namespace POS
                 };
                 flpProducts.Controls.Add(flpBottomSpacer);
             }
-
-            // Make it fill the width and push content down
             flpBottomSpacer.Width = flpProducts.ClientSize.Width;
-            flpProducts.SetFlowBreak(flpBottomSpacer, true); // ✅ correct way
+            flpProducts.SetFlowBreak(flpBottomSpacer, true);
         }
 
+        #endregion
 
+        #region Cart Management
+        // (No changes needed here as these are UI-only operations)
 
-        private void posnewFrm_Load(object sender, EventArgs e)
-        {
-            LoadProducts();
-            lblTotal.Text = "Total: ₱0.00";
-            // Show the cashier’s name from Session
-            lblCashier.Text = cashierRole + ": " + cashierName;
-
-
-
-            
-        }
-
-        private void LoadProducts(string filter = "")
-        {
-            flpProducts.Controls.Clear();
-            flpProducts.FlowDirection = FlowDirection.LeftToRight;
-            flpProducts.WrapContents = true;
-            flpProducts.AutoScroll = true;
-            flpProducts.Padding = new Padding(10);
-            
-
-
-
-
-            using (MySqlConnection conn = new MySqlConnection(connString))
-            {
-                conn.Open();
-                string query = "SELECT prod_id, prod_desc, prod_unit_price, product_image, prod_code FROM tbl_products";
-
-                if (!string.IsNullOrWhiteSpace(filter))
-                    query += " WHERE prod_desc LIKE @filter OR prod_code LIKE @filter";
-
-                using (MySqlCommand cmd = new MySqlCommand(query, conn))
-                {
-                    if (!string.IsNullOrWhiteSpace(filter))
-                        cmd.Parameters.AddWithValue("@filter", "%" + filter + "%");
-
-                    using (MySqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            string desc = reader["prod_desc"].ToString();
-                            decimal price = reader.GetDecimal("prod_unit_price");
-
-                            Image img = null;
-                            if (!reader.IsDBNull(reader.GetOrdinal("product_image")))
-                            {
-                                byte[] bytes = (byte[])reader["product_image"];
-                                using (MemoryStream ms = new MemoryStream(bytes))
-                                    img = Image.FromStream(ms);
-                            }
-
-                            var card = new ProductCard(desc, price, img);
-                            card.Margin = new Padding(3); // spacing between cards
-                            card.AddToCartClicked += (s, e) => AddToCart(desc, price, img);
-
-                            flpProducts.Controls.Add(card);
-
-                            
-                        }
-                    }
-                }
-            }
-            // after adding all cards
-            EnsureFlowBottomSpacer();
-        }
-
-
-        private void AddToCart(string desc, decimal price, Image img)
+        private void AddToCart(string name, decimal price, Image img)
         {
             var existing = flpCart.Controls
                 .OfType<CartItemControl>()
-                .FirstOrDefault(c => c.Desc == desc);
+                .FirstOrDefault(c => c.Desc == name);
 
             if (existing != null)
             {
-                existing.Quantity++; // Do NOT call QuantityChanged here
+                existing.Quantity++;
             }
             else
             {
-                var item = new CartItemControl(desc, price, img);
+                var item = new CartItemControl(name, price, img);
                 item.QuantityChanged += CartItem_QuantityChanged;
                 item.Removed += CartItem_Removed;
 
@@ -179,10 +158,7 @@ namespace POS
             UpdateCartTotal();
         }
 
-        private void CartItem_QuantityChanged(object sender, EventArgs e)
-        {
-            UpdateCartTotal();
-        }
+        private void CartItem_QuantityChanged(object sender, EventArgs e) => UpdateCartTotal();
 
         private void CartItem_Removed(object sender, EventArgs e)
         {
@@ -197,11 +173,6 @@ namespace POS
             lblTotal.Text = "Total: ₱" + cartTotal.ToString("N2");
         }
 
-        private void TxtSearch_TextChanged(object sender, EventArgs e)
-        {
-            LoadProducts(txtSearch.Text.Trim());
-        }
-
         private void btnClearCart_Click(object sender, EventArgs e)
         {
             flpCart.Controls.Clear();
@@ -209,7 +180,12 @@ namespace POS
             lblTotal.Text = "Total: ₱0.00";
         }
 
-        private void btnPayment_Click(object sender, EventArgs e)
+        #endregion
+
+        #region Payment & Stock Management
+
+        // 5. Changed to async void
+        private async void btnPayment_Click(object sender, EventArgs e)
         {
             if (flpCart.Controls.Count == 0)
             {
@@ -220,100 +196,147 @@ namespace POS
             string currentCashier = cashierName;
             var itemsToPay = flpCart.Controls.OfType<CartItemControl>().ToList();
 
-            // Step 1️⃣: Check stock availability BEFORE payment
-            using (MySqlConnection conn = new MySqlConnection(connString))
+            // Use the class level database variable instead of re-creating MongoClient
+            var productsCollection = database.GetCollection<BsonDocument>("products");
+
+            // --- Stock Check (Now Async) ---
+            foreach (var item in itemsToPay)
             {
-                conn.Open();
+                var filter = Builders<BsonDocument>.Filter.Eq("prod_desc", item.Desc);
 
-                foreach (var item in itemsToPay)
+                // *** FIX: Use FirstOrDefaultAsync() and await ***
+                var doc = await productsCollection.Find(filter).FirstOrDefaultAsync();
+
+                if (doc == null)
                 {
-                    string checkQuery = "SELECT prod_qty FROM tbl_products WHERE prod_desc = @desc";
-                    using (MySqlCommand checkCmd = new MySqlCommand(checkQuery, conn))
-                    {
-                        checkCmd.Parameters.AddWithValue("@desc", item.Desc);
+                    MessageBox.Show($"Product '{item.Desc}' not found.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
 
-                        object result = checkCmd.ExecuteScalar();
-                        if (result == null)
-                        {
-                            MessageBox.Show($"Product '{item.Desc}' not found in database.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                            return;
-                        }
-
-                        int stock = Convert.ToInt32(result);
-
-                        if (stock <= 0)
-                        {
-                            MessageBox.Show($"Product '{item.Desc}' is out of stock.", "Out of Stock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                            return;
-                        }
-
-                        if (stock < item.Quantity)
-                        {
-                            MessageBox.Show($"Not enough stock for '{item.Desc}'. Available: {stock}, Needed: {item.Quantity}.",
-                                            "Insufficient Stock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                            return;
-                        }
-                    }
+                // ... Stock validation logic (remains the same) ...
+                int stock = doc.Contains("prod_qty") ? doc["prod_qty"].AsInt32 : 0;
+                if (stock <= 0)
+                {
+                    MessageBox.Show($"Product '{item.Desc}' is out of stock.", "Out of Stock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (stock < item.Quantity)
+                {
+                    MessageBox.Show($"Not enough stock for '{item.Desc}'. Available: {stock}, Needed: {item.Quantity}.",
+                        "Insufficient Stock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
                 }
             }
 
-            // Step 2️⃣: Proceed with payment form if all items are in stock
             using (PaymentForm paymentForm = new PaymentForm(cartTotal, itemsToPay, currentCashier))
             {
                 var result = paymentForm.ShowDialog();
-
                 if (result == DialogResult.OK)
                 {
                     try
                     {
-                        using (MySqlConnection conn = new MySqlConnection(connString))
+                        bool allUpdated = true;
+
+                        // --- Stock Update (Now Async) ---
+                        foreach (var item in itemsToPay)
                         {
-                            conn.Open();
+                            var filter = Builders<BsonDocument>.Filter.And(
+                                Builders<BsonDocument>.Filter.Eq("prod_desc", item.Desc),
+                                Builders<BsonDocument>.Filter.Gte("prod_qty", item.Quantity)
+                            );
+                            var update = Builders<BsonDocument>.Update.Inc("prod_qty", -item.Quantity);
 
-                            foreach (var item in itemsToPay)
+                            // *** FIX: Use UpdateOneAsync() and await ***
+                            var updateResult = await productsCollection.UpdateOneAsync(filter, update);
+
+                            if (updateResult.ModifiedCount == 0)
                             {
-                                string updateQuery = @"
-                            UPDATE tbl_products 
-                            SET prod_qty = prod_qty - @qty 
-                            WHERE prod_desc = @desc";
-
-                                using (MySqlCommand cmd = new MySqlCommand(updateQuery, conn))
-                                {
-                                    cmd.Parameters.AddWithValue("@qty", item.Quantity);
-                                    cmd.Parameters.AddWithValue("@desc", item.Desc);
-                                    cmd.ExecuteNonQuery();
-                                }
+                                allUpdated = false;
+                                MessageBox.Show($"Failed to update stock for '{item.Desc}'. Try again.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                                break;
                             }
                         }
 
-                        // Refresh product list after stock deduction
-                        LoadProducts();
-
-                        // Clear the cart
-                        flpCart.Controls.Clear();
-                        cartTotal = 0;
-                        lblTotal.Text = "Total: ₱0.00";
-
-                        
+                        if (allUpdated)
+                        {
+                            await LoadProductsAsync(); // 6. Await product reload
+                            flpCart.Controls.Clear();
+                            cartTotal = 0;
+                            lblTotal.Text = "Total: ₱0.00";
+                        }
                     }
                     catch (Exception ex)
                     {
-                        
+                        MessageBox.Show("Error processing payment: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     }
                 }
             }
         }
 
+        #endregion
 
+        #region Helper Methods
+        // (No changes needed here as these methods are synchronous and don't access the network)
 
+        private string SafeString(BsonValue v)
+        {
+            try
+            {
+                if (v == null || v.IsBsonNull) return string.Empty;
+                return v.AsString;
+            }
+            catch { return v.ToString(); }
+        }
 
+        private decimal GetDecimalFromBson(BsonValue v)
+        {
+            if (v == null || v.IsBsonNull) return 0m;
+            if (v.IsDecimal128) return Convert.ToDecimal(v.AsDecimal128);
+            if (v.IsDouble) return Convert.ToDecimal(v.AsDouble);
+            if (v.IsInt32) return v.AsInt32;
+            if (v.IsInt64) return v.AsInt64;
+            if (v.IsString && decimal.TryParse(v.AsString, out var d)) return d;
+            return 0m;
+        }
 
+        private int GetIntFromBson(BsonValue v)
+        {
+            if (v == null || v.IsBsonNull) return 0;
+            if (v.IsInt32) return v.AsInt32;
+            if (v.IsInt64) return (int)v.AsInt64;
+            if (v.IsDouble) return Convert.ToInt32(v.AsDouble);
+            if (v.IsString && int.TryParse(v.AsString, out var i)) return i;
+            return 0;
+        }
 
+        private Image GetImageFromBson(BsonValue v)
+        {
+            if (v == null || v.IsBsonNull) return null;
+            try
+            {
+                if (v.IsString)
+                {
+                    string b64 = v.AsString;
+                    if (string.IsNullOrEmpty(b64)) return null;
+                    byte[] bytes = Convert.FromBase64String(b64);
+                    using (var ms = new MemoryStream(bytes))
+                    {
+                        return Image.FromStream(ms);
+                    }
+                }
+                if (v.IsBsonBinaryData)
+                {
+                    var bytes = v.AsBsonBinaryData.Bytes;
+                    using (var ms = new MemoryStream(bytes))
+                    {
+                        return Image.FromStream(ms);
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
 
-
-
-
-
+        #endregion
     }
 }
-
